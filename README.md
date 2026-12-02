@@ -180,3 +180,16 @@ Luồng: **bấm ⚔️ Vào trận → màn hình chờ nạp (map chiến đ�
 - Âm thanh, rung màn hình khi trúng đòn, hiệu ứng khi quái chết.
 - Chuyển ảnh lên máy chủ / CDN và dùng một `ASSET_BASE` chung để đổi đường dẫn một chỗ.
 - Tách `config/pets.js` thành mỗi pet một file khi số pet lên hàng trăm.
+
+## Bản Python (pygame-ce) — nhánh `claude/python-port`
+
+Port của game sang Python: `main.py` + gói `petgame/` (dữ liệu thú/quái ở `petgame/data/*.json`).
+
+```bash
+pip install pygame-ce
+python main.py                     # chạy trên máy
+pip install pygbag
+pygbag --archive .                 # đóng gói web -> build/web.zip (đưa lên itch.io / host tĩnh)
+```
+Đã có: thả thú, chọn/di chuyển/nhảy/tấn công, chọn đội, chiến đấu theo đợt (zombie, skeleton), EXP/lên cấp, lưu tiến trình, 4 map.
+Chưa port: lưới cỏ/tìm đường (tilemap), chế độ overview, kéo-thả chuẩn bị trận, joystick di động.
