@@ -86,3 +86,8 @@ Mỗi hoạt ảnh trong JSON là `{src, cols, rows, max, frames?, fps?, scale?,
 - Âm thanh, rung màn hình khi trúng đòn, hiệu ứng khi quái chết.
 - Menu danh sách pet / map (thu hồi pet về danh sách, xem chi tiết chỉ số).
 - Font tiếng Việt có dấu.
+
+## Giao diện
+
+Giao diện vẽ bằng pygame (`petgame/ui.py`) theo bản gốc faceko123/pet: menu khung gỗ 3 tab (pet / map / cài đặt), màn chọn pet, thanh chuẩn bị, HUD, bảng cài đặt trong trận, bảng kết quả, cần ảo và nút ⚔️ / 🦘.
+Font: Fredoka (ký tự thiếu tiếng Việt dùng Baloo 2), cả hai theo giấy phép SIL OFL, file trong `assets/fonts/`. Icon emoji dựng sẵn thành webp ở `assets/ui/ic_*.webp`.

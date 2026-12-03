@@ -8,20 +8,14 @@ import random
 
 import pygame
 
-try:
-    import unicodedata
-except ImportError:   # một số bản Python cho web không có
-    unicodedata = None
-
-from . import assets, save, tilemap as tm
+from . import assets, save, tilemap as tm, ui
 from .config import (CW, CH, MAPS, PET_DEF, BATTLE_CFG, LEVEL_CFG, PET_BATTLE, PET_BATTLE_DEFAULT,
                      KEY_SPEED_WALK, SELECTED_SPEED_MUL, ENEMY_TYPES, map_by_id, pet_exp_need)
 from .sprites import Actor
 from .touch import Touch
 
 WIN = (1280, 640)
-BAR_H = 44
-CARD_BAR_H = 116
+BAR_H = 0
 WORLD_VIEW = (WIN[0], WIN[1] - BAR_H)
 S = min(WORLD_VIEW[0] / CW, WORLD_VIEW[1] / CH)
 OX = (WORLD_VIEW[0] - CW * S) / 2
@@ -35,14 +29,6 @@ FIGHT_SPEED = 170.0
 
 def clampx(x): return max(X0, min(X1, x))
 def clampy(y): return max(Y0, min(Y1, y))
-
-
-def ascii_text(s):
-    """Font mặc định của pygame không có dấu tiếng Việt: bỏ dấu khi vẽ chữ."""
-    s = s.replace("Đ", "D").replace("đ", "d")
-    if unicodedata is None:
-        return "".join(c for c in s if ord(c) < 128)
-    return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
 
 
 class Pet(Actor):
@@ -106,9 +92,15 @@ class Game:
     def __init__(self):
         self.screen = pygame.display.set_mode(WIN)
         pygame.display.set_caption("Chien Thu Hon Chien")
-        self.font = pygame.font.Font(None, 24)
-        self.big = pygame.font.Font(None, 52)
-        self.small = pygame.font.Font(None, 20)
+        self._imgs = {}
+        self.menu = {"open": False, "tab": "pets", "fp": "all", "fm": "all", "pet": None, "map": None}
+        self.menu_cache, self.menu_dirty, self.menu_hits = None, True, []
+        self.menu_frame = pygame.Rect(0, 0, 0, 0)
+        self.menu_close = pygame.Rect(0, 0, 0, 0)
+        self.top_buttons, self.sp_hits = [], []
+        self.sp_open = False
+        self.banner, self.banner_t = "", 0.0
+        self.elapsed, self.dstat, self.prep_bar = 0.0, {}, pygame.Rect(0, 0, 0, 0)
         self.touch = Touch(WIN)
         sv = save.load()
         self.map_i = sv.get("map", 0) % len(MAPS)
@@ -124,7 +116,9 @@ class Game:
         for d in PET_DEF:
             st = stats.get(d["name"], [1, 0])
             p = Pet(d["name"], st[0], st[1])
-            if len(st) >= 5 and map_by_id(st[2]):
+            if len(st) >= 5 and st[2] is None:
+                p.map = None      # đang ở trong kho
+            elif len(st) >= 5 and map_by_id(st[2]):
                 self.place_pet(p, st[2], st[3], st[4])
             else:
                 self.place_pet(p, MAPS[0]["id"])
@@ -157,7 +151,7 @@ class Game:
         return BATTLE_CFG["map"] if map_by_id(BATTLE_CFG["map"]) else MAPS[-1]["id"]
 
     def scene_mid(self):
-        return self.battle_mid() if self.mode in ("prep", "fight", "result") else self.mid
+        return self.battle_mid() if self.mode in ("pick", "prep", "fight", "result") else self.mid
 
     def toast(self, m, t=2.2): self.toast_msg, self.toast_t = m, t
 
@@ -300,18 +294,24 @@ class Game:
             else:
                 self.on_up(pos)
         elif t == pygame.KEYDOWN:
-            if e.key == pygame.K_SPACE and self.mode == "free":
+            if e.key == pygame.K_SPACE and self.mode in ("free", "fight"):
                 self.do_jump()
             elif e.key == pygame.K_RETURN:
                 self.do_attack()
             elif e.key == pygame.K_ESCAPE:
+                if self.menu["open"]:
+                    self.menu_open_set(False)
+                    return
+                if self.sp_open:
+                    self.sp_open = False
+                    return
                 self.selected = None
                 if self.overview:
                     self.overview = False
 
     def do_jump(self):
         p = self.selected
-        if p and not p.jumping and self.mode == "free":
+        if p and not p.jumping and (self.mode == "free" or (self.mode == "fight" and p.hp > 0 and p.state != "attack")):
             p.jumping, p.vz = True, JUMP_V
 
     def do_attack(self):
@@ -321,6 +321,20 @@ class Game:
             self.atk_req = True
 
     def on_down(self, pos):
+        if self.mode == "free" and self.menu["open"]:
+            self.menu_down(pos)
+            return
+        if self.mode == "fight" and self.sp_open:
+            for r, fn in self.top_buttons + self.sp_hits:
+                if r.collidepoint(pos):
+                    fn()
+                    return
+            return
+        if self.mode == "free":
+            for r, fn in self.top_buttons:
+                if r.collidepoint(pos):
+                    fn()
+                    return
         for r, fn in self.buttons:
             if r.collidepoint(pos):
                 fn()
@@ -442,7 +456,7 @@ class Game:
             return
         wx, wy = self.ov_world(tl, pos)
         self.place_pet(p, tl["id"], wx, wy)
-        self.toast("%s da chuyen sang %s" % (p.name, ascii_text(map_by_id(tl["id"])["name"])))
+        self.toast("%s đã chuyển sang %s" % (p.name, map_by_id(tl["id"])["name"]))
         self.persist()
 
     # ---------- chọn đội ----------
@@ -454,7 +468,7 @@ class Game:
     def toggle_pick(self, p):
         if p in self.picked: self.picked.remove(p)
         elif len(self.picked) < BATTLE_CFG["maxPets"]: self.picked.append(p)
-        else: self.toast("Toi da %d thu" % BATTLE_CFG["maxPets"])
+        else: self.toast("Tối đa %d pet" % BATTLE_CFG["maxPets"])
 
     def start_pick(self):
         self.mode, self.picked = "pick", []
@@ -468,7 +482,7 @@ class Game:
 
     def start_prep(self):
         if not self.picked:
-            self.toast("Chon it nhat 1 thu")
+            self.toast("Hãy chọn ít nhất 1 pet")
             return
         self.mode = "prep"
         self.prev = {p: (p.map, p.x, p.y) for p in self.picked}
@@ -500,7 +514,7 @@ class Game:
         d, self.card_drag = self.card_drag, None
         p = d["p"]
         if d["moved"]:
-            if VIEW_RECT.collidepoint(pos) and pos[1] < WIN[1] - CARD_BAR_H:
+            if VIEW_RECT.collidepoint(pos) and not self.prep_bar.collidepoint(pos):
                 wx, wy = self.to_world(*pos)
                 self.place_pet(p, self.battle_mid(), wx, wy)
                 p.placed = True
@@ -519,10 +533,13 @@ class Game:
     def start_fight(self):
         self.fighters = [p for p in self.picked if p.placed]
         if not self.fighters:
-            self.toast("Tha it nhat 1 thu vao map")
+            self.toast("Hãy đặt ít nhất 1 pet")
             return
         self.mode = "fight"
         self.selected = None
+        self.sp_open = False
+        self.elapsed, self.dstat = 0.0, {p.name: 0 for p in self.fighters}
+        self.banner, self.banner_t = "Sẵn sàng!", 2.0
         for p in self.fighters:
             self.reset_fighter(p)
             self.cancel_move(p)
@@ -532,13 +549,19 @@ class Game:
         self.touch.reset()
 
     def end_fight(self, win):
+        rows, gain = [], 0
         for p in self.fighters:
             gain = LEVEL_CFG["expKill"] * self.kills
             gain += LEVEL_CFG["expWin"] if win else 0
-            if not win: gain = int(gain * LEVEL_CFG["expLose"])
-            p.lv_up = p.add_exp(gain)
-            p.gain = gain
-        self.result = (win, [(p.name, p.gain, p.lv, p.lv_up) for p in self.fighters])
+            if not win: gain = int(round(gain * LEVEL_CFG["expLose"]))
+            up = p.add_exp(gain)
+            need = pet_exp_need(p.lv) if p.lv < LEVEL_CFG["max"] else 0
+            rows.append({"name": p.name, "dmg": round(self.dstat.get(p.name, 0)), "dead": p.hp <= 0, "hp": round(p.hp),
+                         "max": round(p.maxhp), "from": p.lv - up, "to": p.lv, "exp": p.exp, "need": need})
+        self.sp_open = False
+        self.result = {"win": win, "rows": rows, "gain": gain, "kills": self.kills,
+                       "total": sum(w["count"] for w in BATTLE_CFG["waves"]), "time": self.elapsed,
+                       "alive": sum(1 for p in self.fighters if p.hp > 0)}
         self.mode = "result"
         self.persist()
 
@@ -546,7 +569,10 @@ class Game:
         """Thoát trận / chuẩn bị: trả pet về map và vị trí trước đó."""
         for p, (m, x, y) in self.prev.items():
             p.placed = True
-            self.place_pet(p, m, x, y)
+            if m is None:
+                p.map = None
+            else:
+                self.place_pet(p, m, x, y)
             p.hp = p.maxhp
             self.reset_fighter(p)
         self.prev = {}
@@ -565,15 +591,21 @@ class Game:
     def update(self, dt):
         self.clock_t += dt
         self.toast_t = max(0, self.toast_t - dt)
+        self.banner_t = max(0, self.banner_t - dt)
         self.save_t += dt
         if self.save_t >= 10:   # tự lưu: trên web đóng tab không phát sự kiện thoát
             self.save_t = 0.0
             if self.mode in ("free", "pick"):
                 self.persist()
-        self.touch.on = (self.mode == "fight") or (self.mode == "free" and not self.overview)
-        self.touch.show_jump = self.mode == "free"
+        self.touch.on = ((self.mode == "fight" and not self.sp_open)
+                         or (self.mode == "free" and not self.overview and not self.menu["open"]))
+        self.touch.show_jump = self.mode in ("free", "fight")
+        self.touch.show_atk = self.mode == "fight"
         if self.mode == "fight":
+            if self.sp_open:
+                return
             dt *= self.speed
+            self.elapsed += dt
             self.upd_fight(dt)
         elif self.mode in ("free", "pick"):
             self.upd_free(dt)
@@ -660,6 +692,8 @@ class Game:
         n = math.hypot(vx, vy)
         for p in self.pets:
             p.t += dt
+            if p.map is None:      # trong kho
+                continue
             T = self.tms.get(p.map)
             sel = p is self.selected and self.mode == "free"
             if T and not tm.stand_ok(T, p.x, p.y, p.deck):
@@ -716,13 +750,15 @@ class Game:
             if self.spawned < w["count"]:
                 self.spawn_t -= dt
                 if self.spawn_t <= 0:
+                    if self.spawned == 0:
+                        self.banner, self.banner_t = "Đợt %d / %d" % (self.wave + 1, len(cfg["waves"])), 2.0
                     self.enemies.append(Enemy(w["type"], self.wave)); self.spawned += 1
                     self.spawn_t = w["gap"]
             elif not [e for e in self.enemies if not e.dead]:
                 self.rest += dt
                 if self.rest >= cfg["waveRest"]:
                     self.wave += 1; self.spawned = 0; self.rest = 0; self.spawn_t = 0.3
-                    if self.wave < len(cfg["waves"]): self.toast("Dot %d" % (self.wave + 1))
+                    pass
         elif not [e for e in self.enemies if not e.dead]:
             return self.end_fight(True)
         if not alive_pets:
@@ -731,6 +767,9 @@ class Game:
         live_en = [e for e in self.enemies if not e.dead]
         for p in self.fighters:
             p.t += dt; p.hurt_t = max(0, p.hurt_t - dt)
+            if p.jumping:
+                p.z += p.vz * dt; p.vz -= GRAV * dt
+                if p.z <= 0: p.z = p.vz = 0; p.jumping = False
             if p.hp <= 0:
                 p.set_state("dead"); continue
             tgt = min(live_en, key=lambda e: math.hypot(e.x - p.x, e.y - p.y), default=None)
@@ -775,6 +814,9 @@ class Game:
             else:
                 p.set_state("idle")
         self.atk_req = False
+        for p in self.fighters:
+            if p.jumping and p.hp > 0 and p.state != "attack":
+                p.set_state("jumpup" if p.vz > 0 else "jumpfall")
         # quái
         for e in self.enemies:
             e.t += dt; e.hurt_t = max(0, e.hurt_t - dt)
@@ -827,6 +869,7 @@ class Game:
                 "life": pj["life"], "dmg": e.dmg, "rot": 0.0}
 
     def hit_enemy(self, e, dmg, src):
+        self.dstat[src.name] = self.dstat.get(src.name, 0) + min(dmg, max(0, e.hp))
         e.hp -= dmg; self.floats.append([e.x, e.y - e.h, e.y - e.h, "-%d" % dmg, 0.8, (255, 220, 80)])
         if e.hp <= 0:
             e.dead = True; self.kills += 1
@@ -839,20 +882,46 @@ class Game:
         self.floats.append([p.x, p.y - p.h, p.y - p.h, "-%d" % dmg, 0.8, (255, 90, 90)])
         if p.hp <= 0: p.hp = 0; p.set_state("dead", True)
 
-    # ---------- vẽ ----------
-    def btn(self, x, label, fn, w=130, on=False, y=6, h=BAR_H - 12):
-        r = pygame.Rect(x, y, w, h)
-        pygame.draw.rect(self.screen, (255, 200, 60) if on else (70, 90, 120), r, border_radius=8)
-        t = self.font.render(label, True, (20, 20, 30) if on else (255, 255, 255))
-        self.screen.blit(t, t.get_rect(center=r.center))
-        self.buttons.append((r, fn))
-        return x + w + 8
+    # ---------- vẽ: tiện ích ----------
+    def pet_img(self, p, w, h, crop=True):
+        """Ảnh đứng yên của pet, cắt lề trong suốt, vừa khít khung w x h (giữ tỉ lệ)."""
+        key = ("pi", p.name, int(w), int(h), crop)
+        im = self._imgs.get(key)
+        if im is None:
+            fr = p.frames("idle")
+            if not fr:
+                return None
+            src = fr[0]
+            if crop:
+                bb = src.get_bounding_rect()
+                if bb.w > 0 and bb.h > 0:
+                    src = src.subsurface(bb)
+            k = min(w / src.get_width(), h / src.get_height())
+            im = pygame.transform.smoothscale(src, (max(1, round(src.get_width() * k)), max(1, round(src.get_height() * k))))
+            if p.sprite_left:
+                im = pygame.transform.flip(im, True, False)
+            self._imgs[key] = im
+        return im
 
-    def draw_bar(self, a, b, r, k, ox, oy):
-        w = 70 * k * 2
-        x, y = ox + a * k - w / 2, oy + b * k
-        pygame.draw.rect(self.screen, (40, 40, 40), (x, y, w, 7))
-        pygame.draw.rect(self.screen, (90, 220, 90) if r > .35 else (230, 80, 60), (x, y, w * max(0, r), 7))
+    def thumb(self, p, h):
+        fr = p.frames("idle")
+        if not fr:
+            return None
+        sp = p.spec("idle")
+        im = fr[int(self.clock_t * sp.get("fps", 12)) % len(fr)]
+        k = h / im.get_height()
+        return assets.scaled(im, im.get_width() * k, h, p.sprite_left)
+
+    def map_img(self, mid, w, h):
+        return assets.background(map_by_id(mid), (max(1, int(w)), max(1, int(h))))
+
+    def top_btn_rect(self, i):
+        sz = round(max(38, min(54, .07 * WIN[1])))
+        return pygame.Rect(WIN[0] - 12 - sz * (3 - i) - 8 * (2 - i), 10, sz, sz)
+
+    # ---------- vẽ: cảnh ----------
+    def draw_bar(self, a, b, r, k, ox, oy, kind="enemy"):
+        ui.stone_bar(self.screen, ox + a * k, oy + b * k, (84 if kind == "pet" else 90) * k, r, kind)
 
     def draw_pet(self, a, k, ox, oy, small=False):
         scr = self.screen
@@ -870,10 +939,7 @@ class Game:
         if small:
             return
         if self.mode == "fight" and not dead:
-            self.draw_bar(a.x, a.y - a.h - 8, a.hp / a.maxhp, k, ox, oy)
-        elif self.mode == "free":
-            l = self.small.render(f"{a.name} Lv{a.lv}", True, (255, 255, 255))
-            scr.blit(l, (ox + a.x * k - l.get_width() / 2, oy + (a.y - a.h - 18) * k))
+            self.draw_bar(a.x, a.y - a.h - 8, a.hp / a.maxhp, k, ox, oy, "pet")
 
     def draw_scene(self, mid, k, ox, oy, clip=None, overview=False):
         """Vẽ 1 map: nền, pet / quái / cây / nhà xếp theo trục y, đạn, chữ bay."""
@@ -906,7 +972,7 @@ class Game:
             elif kind == 1:
                 obj.draw(scr, k, ox, oy, loop=not obj.dead, alpha=int(255 * max(0, obj.fade)))
                 if not obj.dead and not overview:
-                    self.draw_bar(obj.x, obj.y - obj.h - 8, obj.hp / obj.maxhp, k, ox, oy)
+                    self.draw_bar(obj.x, obj.y - obj.h - 8, obj.hp / obj.maxhp, k, ox, oy, "enemy")
             else:
                 T.draw_item(scr, kind, obj, ox, oy)
         if T and not overview:   # pet đi DƯỚI cầu: vẽ lại cầu đè lên pet, rồi vẽ lại pet đang đi TRÊN cầu
@@ -923,8 +989,14 @@ class Game:
         if fight_here and not overview:
             for pr in self.projs:
                 pygame.draw.circle(scr, (210, 210, 190), (ox + pr["x"] * k, oy + pr["y"] * k), max(3, int(14 * k)))
+            ff = ui.font(max(13, 26 * k))
             for f in self.floats:
-                t = self.font.render(f[3], True, f[5]); scr.blit(t, (ox + f[0] * k, oy + f[2] * k))
+                a = max(0.0, min(1.0, f[4] / .8 * 1.6))
+                im = ff.render(f[3], f[5])
+                ol = ff.render(f[3], (0, 0, 0))
+                for im2, dx, dy in ((ol, -2, -2), (ol, 2, -2), (ol, -2, 2), (ol, 2, 2), (im, 0, 0)):
+                    im2 = im2.copy(); im2.set_alpha(int(255 * a))
+                    scr.blit(im2, (ox + f[0] * k - im.get_width() / 2 + dx, oy + f[2] * k + dy))
         scr.set_clip(old)
 
     def draw_overview(self):
@@ -936,6 +1008,7 @@ class Game:
         aw = (WIN[0] - pad * 2 - gap * (cols - 1)) / cols
         ah = (WIN[1] - BAR_H - pad * 2 - gap * (rows - 1)) / rows
         self.ov_tiles = []
+        f = ui.font(15)
         for i, m in enumerate(MAPS):
             c, r = i % cols, i // cols
             rect = pygame.Rect(round(pad + c * (aw + gap)), round(BAR_H + pad + r * (ah + gap)), round(aw), round(ah))
@@ -945,120 +1018,766 @@ class Game:
             pygame.draw.rect(scr, (16, 32, 10), rect)
             self.draw_scene(m["id"], k, ox, oy, clip=rect, overview=True)
             cur = m["id"] == self.mid
-            pygame.draw.rect(scr, (255, 213, 74) if cur else (130, 140, 150), rect, 4 if cur else 2)
-            lab = self.font.render("%s - %d pet" % (ascii_text(m["name"]), len(self.pets_on(m["id"]))), True, (255, 255, 255))
-            lw = lab.get_width() + 20
-            pygame.draw.rect(scr, (0, 0, 0), (rect.x + 6, rect.y + 6, lw, 24))
-            scr.blit(lab, (rect.x + 16, rect.y + 11))
+            pygame.draw.rect(scr, (255, 213, 74) if cur else (43, 22, 10), rect, 4 if cur else 3, border_radius=4)
+            lab = "%s · %d pet" % (m["name"], len(self.pets_on(m["id"])))
+            lw = f.width(lab) + 24
+            lr = pygame.Rect(rect.x + 6, rect.y + 6, lw, 26)
+            ui.box(scr, lr, ui.hexc("#b8702f"), ui.hexc("#7a4420"), ui.hexc("#2b160a"), 2, 8)
+            ui.text(scr, lab, f, ui.hexc("#fff1d6"), lr.center, "center")
             self.ov_tiles.append({"id": m["id"], "rect": rect, "k": k, "ox": ox, "oy": oy, "lw": lw + 6})
 
-    def thumb(self, p, h):
-        fr = p.frames("idle")
-        if not fr:
-            return None
-        sp = p.spec("idle")
-        im = fr[int(self.clock_t * sp.get("fps", 12)) % len(fr)]
-        k = h / im.get_height()
-        return assets.scaled(im, im.get_width() * k, h, p.sprite_left)
-
+    # ---------- vẽ: tổng ----------
     def draw(self):
         scr = self.screen
-        scr.fill((18, 22, 30))
+        scr.fill(ui.hexc("#2f5a1c")[:3])
         self.buttons = []
-        x = 8
+        self.top_buttons = []
         if self.mode == "free" and self.overview:
             self.draw_overview()
-            x = self.btn(x, "Quay lai map", self.toggle_overview, 150, on=True)
-            h = self.small.render("Keo pet sang map khac | bam ten map de vao | bam dat de di chuyen", True, (200, 210, 230))
-            scr.blit(h, (x + 10, 14))
         else:
             mid = self.scene_mid()
             ox, oy = self.offs()
             self.draw_scene(mid, S, ox, oy, clip=VIEW_RECT)
-            if self.mode == "free":
-                x = self.btn(x, "Chien dau", self.start_pick, on=True)
-                x = self.btn(x, "Map: " + MAPS[self.map_i]["id"], self.next_map, 170)
-                x = self.btn(x, "Toan canh", self.toggle_overview, 130)
-                h = self.small.render("Bam chon thu | bam dat di chuyen | WASD / can ao | Space nhay | Enter danh", True, (200, 210, 230))
-                scr.blit(h, (x + 10, 14))
-            elif self.mode == "fight":
-                x = self.btn(x, "Toc do x%d" % self.speed, lambda: setattr(self, "speed", {1: 2, 2: 4, 4: 1}[self.speed]))
-                x = self.btn(x, "Tu dong: " + ("Bat" if self.auto else "Tat"), lambda: setattr(self, "auto", not self.auto), 150, on=self.auto)
-                x = self.btn(x, "Thoat", lambda: self.end_fight(False), 90)
-                t = self.font.render("Dot %d/%d" % (min(self.wave + 1, len(BATTLE_CFG["waves"])), len(BATTLE_CFG["waves"])), True, (255, 255, 255))
-                scr.blit(t, (x + 10, 14))
-            elif self.mode == "pick":
-                self.draw_pick()
-            elif self.mode == "prep":
-                self.draw_prep()
-            elif self.mode == "result":
-                self.draw_result()
-        self.touch.draw(scr, self.small, self.move_vec() if self.touch.joy_id is None else (0, 0),
-                        "DANH")
+        m = self.mode
+        if m == "free":
+            self.draw_free_ui()
+        elif m == "pick":
+            self.draw_pick()
+        elif m == "prep":
+            self.draw_prep()
+        elif m == "fight":
+            self.draw_hud()
+        elif m == "result":
+            self.draw_result()
+        self.touch.draw(scr, None, self.move_vec() if self.touch.joy_id is None else (0, 0))
+        if m == "free":
+            self.draw_open_btn()
+            self.draw_menu()
+            for i, (ic, tab) in enumerate((("paw", "pets"), ("map", "maps"), ("gear", "settings"))):
+                r = self.top_btn_rect(i)
+                ui.wood_icon_btn(scr, r, ic, on=self.menu["open"] and self.menu["tab"] == tab)
+                self.top_buttons.append((r, lambda t=tab: self.menu_tab(t)))
+        elif m == "fight":
+            self.draw_fight_settings()
+        if self.banner_t > 0:
+            ui.text(scr, self.banner, ui.font(54), (255, 255, 255), (WIN[0] // 2, WIN[1] * .30), "center", shadow=((0, 0, 0, 170), 4))
         if self.toast_t > 0:
-            t = self.font.render(self.toast_msg, True, (255, 255, 255))
-            r = t.get_rect(center=(WIN[0] // 2, WIN[1] - 40)).inflate(30, 16)
-            pygame.draw.rect(scr, (0, 0, 0), r, border_radius=10); scr.blit(t, t.get_rect(center=r.center))
+            f = ui.font(16)
+            w = f.width(self.toast_msg) + 48
+            r = pygame.Rect(0, 0, w, 42); r.midtop = (WIN[0] // 2, round(WIN[1] * .15))
+            a = int(255 * min(1.0, self.toast_t / .3))
+            s = pygame.Surface(r.size, pygame.SRCALPHA)
+            pygame.draw.rect(s, (0, 0, 0, int(217 * a / 255)), s.get_rect(), border_radius=21)
+            pygame.draw.rect(s, (255, 255, 255, int(85 * a / 255)), s.get_rect(), 2, border_radius=21)
+            s.blit(f.render(self.toast_msg, (255, 255, 255)), f.render(self.toast_msg, (255, 255, 255)).get_rect(center=s.get_rect().center))
+            scr.blit(s, r.topleft)
 
+    def draw_open_btn(self):
+        r = pygame.Rect(0, 0, 128, 43)
+        r.bottomright = (WIN[0] - 16, WIN[1] - 16)
+        ui.pill(self.screen, r, ui.hexc("#ff7a45")[:3], ui.hexc("#d9361b")[:3], "", ui.font(16))
+        ui.icon_text(self.screen, "swords", "Vào trận", ui.font(16), (255, 255, 255), r.center, 5)
+        self.buttons.append((r, self.start_pick))
+
+    def draw_free_ui(self):
+        pass
+
+    # ---------- vẽ: menu khung gỗ ----------
+    def menu_open_set(self, on):
+        self.menu["open"] = bool(on)
+        self.menu_dirty = True
+
+    def menu_tab(self, tab):
+        mn = self.menu
+        if mn["open"] and mn["tab"] == tab:
+            mn["open"] = False
+        else:
+            mn["open"], mn["tab"] = True, tab
+        self.menu_dirty = True
+        self.touch.reset()
+
+    def menu_geom(self):
+        W, H = WIN
+        pad = max(54, min(70, .095 * H))
+        em = max(8, min(18, (H - pad - 8) / 36.2, W * .96 / 80))
+        fw = min(80 * em, W * .97)
+        fh = fw * 841 / 1870
+        avail = H - pad - .015 * W
+        fx = (W - fw) / 2
+        fy = pad + (avail - fh) / 2
+        return em, pygame.Rect(round(fx), round(fy), round(fw), round(fh))
+
+    def draw_menu(self):
+        mn = self.menu
+        if not mn["open"]:
+            return
+        if self.menu_dirty or self.menu_cache is None:
+            self.menu_cache = self.build_menu()
+            self.menu_dirty = False
+        self.screen.blit(self.menu_cache, (0, 0))
+
+    def build_menu(self):
+        em, fr = self.menu_geom()
+        W, H = WIN
+        out = pygame.Surface(WIN, pygame.SRCALPHA)
+        out.fill((0, 0, 0, 128))
+        fs = pygame.Surface(fr.size, pygame.SRCALPHA)
+        fw, fh = fr.size
+        hits = []     # (rect trong khung, fn)
+        mn = self.menu
+        F = lambda k, bold=True: ui.font(em * k, bold)
+        wood = lambda r: self._panel_bg(fs, r, em)
+        lp = pygame.Rect(round(.0578 * fw - .3 * em), round(.1546 * fh - .3 * em), round(.567 * fw + .6 * em), round(.732 * fh + .6 * em))
+        dp = pygame.Rect(round(.6813 * fw - .3 * em), lp.y, round(.261 * fw + .6 * em), lp.h)
+        wood(lp); wood(dp)
+        cream = ui.hexc("#fff1d6")
+        tab = mn["tab"]
+
+        def filters(opts, key, panel):
+            x = panel.x + 1.1 * em
+            w = panel.w - 2.2 * em
+            gap = .5 * em
+            bw = (w - gap * (len(opts) - 1)) / len(opts)
+            y = panel.y + 1 * em
+            for i, (k, t) in enumerate(opts):
+                r = pygame.Rect(round(x + i * (bw + gap)), round(y), round(bw), round(2.4 * em))
+                on = mn[key] == k
+                if on:
+                    ui.box(fs, r, ui.hexc("#f4b043"), ui.hexc("#d9801c"), ui.hexc("#7a4010"), max(2, round(.2 * em)), .35 * em, hi=.12 * em)
+                else:
+                    ui.box(fs, r, ui.hexc("#b0692f"), ui.hexc("#7a4420"), ui.hexc("#2b160a"), max(2, round(.2 * em)), .35 * em, hi=.12 * em)
+                ui.text(fs, t, F(1), (255, 255, 255) if on else cream, r.center, "center")
+                hits.append((r, lambda k=k: self._menu_set(key, k)))
+            return pygame.Rect(round(x), round(y + 2.4 * em + .6 * em), round(w), 0)
+
+        def grid(panel, y0, cards, sel, per_row=6):
+            x = panel.x + 1.1 * em
+            w = panel.w - 2.2 * em
+            g = pygame.Rect(round(x), round(y0), round(w), round(20.2 * em))
+            pygame.draw.rect(fs, ui.hexc("#2b160a"), g, border_radius=round(.4 * em))
+            inner = g.inflate(-.4 * em, -.4 * em)
+            fs.blit(ui.grad(inner.w, inner.h, ui.hexc("#4a2812"), ui.hexc("#4a2812"), round(.3 * em)), inner.topleft)
+            self._stripes(fs, inner, .12 * em, 3 * em, 38)
+            if not cards:
+                ui.text(fs, "Không có mục nào", F(1, False), (255, 241, 214), inner.center, "center")
+                return g
+            cx0 = inner.x + .5 * em
+            cwid = (inner.w - 1 * em - (per_row - 1) * .6 * em) / per_row
+            old = fs.get_clip(); fs.set_clip(inner)
+            for i, c in enumerate(cards):
+                r = pygame.Rect(round(cx0 + (i % per_row) * (cwid + .6 * em)), round(inner.y + 1 * em + (i // per_row) * (5.6 + .8) * em), round(cwid), round(5.6 * em))
+                c(r, sel)
+            fs.set_clip(old)
+            return g
+
+        def card_bg(r, placed, selected):
+            bw = max(2, round(.2 * em))
+            if selected:
+                pygame.draw.rect(fs, ui.hexc("#ffd54a", 150), r.inflate(.3 * em, .3 * em), border_radius=round(.5 * em))
+            top, bot = (ui.hexc("#ecae48"), ui.hexc("#c27a2a")) if placed else (ui.hexc("#b8702f"), ui.hexc("#8a4d22"))
+            ui.box(fs, r, top, bot, ui.hexc("#ffd54a") if selected else ui.hexc("#2b160a"), bw, .4 * em, hi=.12 * em)
+
+        if tab == "pets":
+            vis = [(i, p) for i, p in enumerate(self.pets) if mn["fp"] == "all" or (mn["fp"] == "placed") == (p.map is not None)]
+            if mn["pet"] is None or mn["pet"] >= len(self.pets):
+                mn["pet"] = vis[0][0] if vis else (0 if self.pets else None)
+            filters([("all", "TẤT CẢ"), ("placed", "ĐANG THẢ"), ("stash", "TRONG KHO")], "fp", lp)
+
+            def mk(i, p):
+                def c(r, sel):
+                    card_bg(r, p.map is not None, mn["pet"] == i)
+                    im = self.pet_img(p, r.w - .8 * em, r.h - 2.1 * em)
+                    if im:
+                        fs.blit(im, im.get_rect(center=(r.centerx, r.y + .35 * em + (r.h - 2.1 * em) / 2 + .1 * em)))
+                    ui.text(fs, p.name, F(.75), cream, (r.centerx, r.bottom - 1.15 * em), "center")
+                    ui.text(fs, "Lv %d" % p.lv, F(.6, False), (255, 224, 138), (r.centerx, r.bottom - .55 * em), "center")
+                    hits.append((r, lambda i=i: self._menu_set("pet", i)))
+                return c
+            g = grid(lp, lp.y + 1 * em + 2.4 * em + .6 * em, [mk(i, p) for i, p in vis], None)
+            placed = sum(1 for p in self.pets if p.map is not None)
+            ui.text(fs, "Đang thả: %d/%d" % (placed, len(self.pets)), F(.85, False), cream, (lp.centerx, g.bottom + .5 * em + .6 * em), "center")
+            self._detail_pet(fs, dp, em, F, hits, cream)
+        elif tab == "maps":
+            filters([("all", "TẤT CẢ"), ("pets", "CÓ PET"), ("empty", "TRỐNG")], "fm", lp)
+            cnt = lambda mid: len(self.pets_on(mid))
+            items = []
+            if mn["fm"] == "all":
+                items.append("__all")
+            for m in MAPS:
+                n = cnt(m["id"])
+                if mn["fm"] == "all" or (mn["fm"] == "pets") == (n > 0):
+                    items.append(m["id"])
+            if mn["map"] is None or (mn["map"] != "__all" and not map_by_id(mn["map"])):
+                mn["map"] = "__all" if self.overview else self.mid
+
+            def mk(mid):
+                def c(r, sel):
+                    allm = mid == "__all"
+                    on = self.overview if allm else (not self.overview and mid == self.mid)
+                    card_bg(r, on, mn["map"] == mid)
+                    th = pygame.Rect(0, 0, round(3.2 * em * 1.6), round(3.2 * em)); th.midtop = (r.centerx, r.y + 1.0 * em)
+                    pygame.draw.rect(fs, ui.hexc("#2b160a"), th.inflate(.24 * em, .24 * em))
+                    if allm:
+                        self._mosaic(fs, th)
+                    else:
+                        fs.blit(self.map_img(mid, th.w, th.h), th.topleft)
+                    bt = ("ĐANG XEM" if on else "TOÀN CẢNH") if allm else ("ĐANG XEM" if on else "ĐÃ MỞ")
+                    self._badge(fs, (r.centerx, r.y - .1 * em), bt, em, on)
+                    num = sum(1 for p in self.pets if p.map) if allm else cnt(mid)
+                    ui.text(fs, "%d pet" % num, F(.72, False), cream, (r.centerx, r.bottom - .6 * em), "center")
+                    hits.append((r, lambda mid=mid: self._menu_set("map", mid)))
+                return c
+            g = grid(lp, lp.y + 1 * em + 2.4 * em + .6 * em, [mk(x) for x in items], None)
+            ui.text(fs, "Số map: %d" % len(MAPS), F(.85, False), cream, (lp.centerx, g.bottom + 1.1 * em), "center")
+            self._detail_map(fs, dp, em, F, hits, cream)
+        else:
+            row = pygame.Rect(lp.x + 1.1 * em, lp.y + 1 * em, lp.w - 2.2 * em, 2.4 * em)
+            ui.text(fs, "Toàn màn hình", F(1.1), cream, row.midleft, "midleft")
+            b = pygame.Rect(0, 0, round(9.6 * em), round(2.5 * em)); b.midright = row.midright
+            self._gm_btn(fs, b, "BẬT / TẮT", "green", em)
+            hits.append((b, self.toggle_fullscreen))
+            ui.text(fs, "ĐIỀU KHIỂN", F(1.7), cream, (dp.x + .9 * em, dp.y + 1 * em), "topleft")
+            d = pygame.Rect(dp.x + .9 * em, dp.y + 1 * em + 2.3 * em, dp.w - 1.8 * em, 8.5 * em)
+            self._desc_box(fs, d, em)
+            f = F(.9, False)
+            y = d.y + .5 * em
+            for ic, ln in (("", "WASD / mũi tên: đi · Enter: đánh · Space: nhảy"),
+                           ("", "Bấm pet để chọn, bấm chỗ trống để pet đi tới đó.")):
+                for l in ui.wrap(ln, f, d.w - 1.4 * em):
+                    ui.text(fs, l, f, cream, (d.x + .7 * em, y), "topleft")
+                    y += 1.5 * em
+        # khung gỗ + tiêu đề
+        frame = assets.load_image("assets/ui/menu-frame.webp")
+        if frame:
+            key = ("frame", fr.w, fr.h)
+            sc = self._imgs.get(key)
+            if sc is None:
+                sc = pygame.transform.smoothscale(frame, fr.size)
+                self._imgs[key] = sc
+            fs.blit(sc, (0, 0))
+        titles = {"pets": "DANH SÁCH PET", "maps": "DANH SÁCH MAP", "settings": "CÀI ĐẶT"}
+        ui.text(fs, titles[tab], F(1.7), ui.hexc("#fff6dc"), (round(.345 * fw + .311 * fw / 2), round(.017 * fh + .108 * fh / 2)),
+                "center", outline=ui.hexc("#3a1d0c"), ow=max(1, round(.07 * em)))
+        out.blit(fs, fr.topleft)
+        self.menu_hits = [(r.move(fr.topleft), fn) for r, fn in hits]
+        self.menu_frame = fr
+        self.menu_close = pygame.Rect(0, 0, round(4.4 * em), round(4.4 * em))
+        self.menu_close.center = (fr.right - round(.035 * fw), fr.y + round(.08 * fh))
+        return out
+
+    def _panel_bg(self, fs, r, em):
+        fs.blit(ui.grad(r.w, r.h, ui.hexc("#7a4a22"), ui.hexc("#5a3216")), r.topleft)
+        self._stripes(fs, r, .14 * em, 3.2 * em, 33)
+
+    def _stripes(self, fs, r, sw, period, alpha):
+        s = pygame.Surface((max(1, round(sw)), r.h), pygame.SRCALPHA)
+        s.fill((0, 0, 0, alpha))
+        x = 0.0
+        while x < r.w:
+            fs.blit(s, (r.x + round(x), r.y))
+            x += period
+
+    def _menu_set(self, k, v):
+        self.menu[k] = v
+        self.menu_dirty = True
+
+    def _badge(self, fs, c, label, em, ok):
+        f = ui.font(em * .68)
+        w = f.width(label) + 1.4 * em
+        r = pygame.Rect(0, 0, round(w), round(1.5 * em)); r.center = c
+        pygame.draw.rect(fs, ui.hexc("#14210c"), r, border_radius=r.h // 2)
+        pygame.draw.rect(fs, ui.hexc("#5cb82e") if ok else ui.hexc("#5c7490"), r.inflate(-3, -3), border_radius=r.h // 2)
+        ui.text(fs, label, f, (255, 255, 255) if ok else ui.hexc("#e8f0ff"), r.center, "center")
+
+    def _mosaic(self, fs, th):
+        n = len(MAPS)
+        cols = 1 if n <= 1 else 2 if n <= 4 else 3
+        rows = math.ceil(n / cols)
+        cw, ch = th.w / cols, th.h / rows
+        old = fs.get_clip(); fs.set_clip(th)
+        for i, m in enumerate(MAPS):
+            r = pygame.Rect(round(th.x + (i % cols) * cw), round(th.y + (i // cols) * ch), round(cw) - 1, round(ch) - 1)
+            fs.blit(self.map_img(m["id"], r.w, r.h), r.topleft)
+        fs.set_clip(old)
+
+    def _desc_box(self, fs, r, em):
+        pygame.draw.rect(fs, ui.hexc("#2b160a"), r, border_radius=round(.4 * em))
+        inner = r.inflate(-.3 * em, -.3 * em)
+        fs.blit(ui.grad(inner.w, inner.h, ui.hexc("#3f2010"), ui.hexc("#3f2010"), round(.3 * em)), inner.topleft)
+
+    def _gm_btn(self, fs, r, label, kind, em, sub=None, disabled=False):
+        top, bot = (ui.hexc("#ee5b3d"), ui.hexc("#b5301a")) if kind == "red" else (ui.hexc("#7bd94a"), ui.hexc("#3f9c1f"))
+        if disabled:
+            top, bot = tuple(int(c * .45 + 40) for c in top[:3]) + (255,), tuple(int(c * .45 + 40) for c in bot[:3]) + (255,)
+        rr = r.move(0, round(.12 * em))
+        pygame.draw.rect(fs, (0, 0, 0, 130), rr, border_radius=round(.4 * em))
+        ui.box(fs, r, top, bot, ui.hexc("#1c1008"), max(2, round(.2 * em)), .4 * em, hi=.15 * em)
+        col = (200, 190, 180) if disabled else (255, 255, 255)
+        if sub:
+            ui.text(fs, label, ui.font(em * 1.05), col, (r.centerx, r.centery - .5 * em), "center", shadow=((0, 0, 0, 130), 1))
+            ui.text(fs, sub, ui.font(em * .65), col, (r.centerx, r.centery + .95 * em), "center")
+        else:
+            ui.text(fs, label, ui.font(em * 1.05), col, r.center, "center", shadow=((0, 0, 0, 130), 1))
+
+    def _detail_pet(self, fs, dp, em, F, hits, cream):
+        mn = self.menu
+        if mn["pet"] is None:
+            ui.text(fs, "Chưa có pet", F(1, False), cream, dp.center, "center")
+            return
+        p = self.pets[mn["pet"]]
+        x, w = dp.x + .9 * em, dp.w - 1.8 * em
+        y = dp.y + 1 * em
+        prev = pygame.Rect(round(x), round(y), round(w), round(8.6 * em))
+        pygame.draw.rect(fs, ui.hexc("#2b160a"), prev.inflate(.3 * em, .3 * em), border_radius=round(.65 * em))
+        pygame.draw.rect(fs, ui.hexc("#5a3516"), prev, border_radius=round(.5 * em))
+        inn = prev.inflate(-.6 * em, -.6 * em)
+        sky = round(inn.h * .58)
+        fs.blit(ui.grad(inn.w, sky, ui.hexc("#9ed0ff"), ui.hexc("#9ed0ff"), 0), inn.topleft)
+        fs.blit(ui.grad(inn.w, inn.h - sky, ui.hexc("#6fb83c"), ui.hexc("#6fb83c"), 0), (inn.x, inn.y + sky))
+        im = self.pet_img(p, inn.w * .9, inn.h * .92)
+        if im:
+            fs.blit(im, im.get_rect(center=inn.center))
+        y = prev.bottom + .6 * em
+        f = F(1.7)
+        nm = p.name.upper()
+        r = ui.text(fs, nm, f, cream, (x, y), "topleft")
+        lv = "Lv %d" % p.lv
+        lf = F(.85)
+        pr = pygame.Rect(r.right + .5 * em, r.centery - .8 * em, lf.width(lv) + 1.1 * em, 1.6 * em)
+        pygame.draw.rect(fs, ui.hexc("#2b160a"), pr, border_radius=pr.h // 2)
+        pygame.draw.rect(fs, ui.hexc("#f4b043"), pr.inflate(-3, -3), border_radius=pr.h // 2)
+        ui.text(fs, lv, lf, ui.hexc("#3a1d0c"), pr.center, "center")
+        y += f.height() * 1.0 + .35 * em
+        need = pet_exp_need(p.lv) if p.lv < LEVEL_CFG["max"] else 0
+        eb = pygame.Rect(round(x), round(y), round(w), round(1.3 * em))
+        pygame.draw.rect(fs, ui.hexc("#2b160a"), eb, border_radius=eb.h // 2)
+        ei = eb.inflate(-.3 * em, -.3 * em)
+        pygame.draw.rect(fs, ui.hexc("#2a160a"), ei, border_radius=ei.h // 2)
+        fw = ei.w if not need else round(ei.w * min(1, p.exp / need))
+        if fw > 0:
+            old = fs.get_clip(); fs.set_clip(pygame.Rect(ei.x, ei.y, fw, ei.h))
+            fs.blit(ui.grad(ei.w, ei.h, ui.hexc("#7be04a"), ui.hexc("#3d9a1e"), ei.h // 2), ei.topleft)
+            fs.set_clip(old)
+        ui.text(fs, ("EXP %d / %d" % (p.exp, need)) if need else "CẤP TỐI ĐA", F(.72), (255, 255, 255), ei.center, "center", shadow=((0, 0, 0, 255), 1))
+        y = eb.bottom + .5 * em
+        spd = round(p.d.get("speedMul", 1), 2)
+        chips = [("heart", "HP %d" % round(p.maxhp)), ("swords", "ATK %d" % round(p.dmg)), ("shoe", "Tốc độ ×%g" % spd)]
+        cw = (w - .8 * em) / 3
+        for i, (ic, t) in enumerate(chips):
+            r = pygame.Rect(round(x + i * (cw + .4 * em)), round(y), round(cw), round(2.0 * em))
+            ui.box(fs, r, ui.hexc("#3f2010"), ui.hexc("#3f2010"), ui.hexc("#2b160a"), max(2, round(.15 * em)), .4 * em)
+            ui.icon_text(fs, ic, t, F(.8), cream, r.center, 3, ih=round(.85 * em))
+        y = r.bottom + .5 * em
+        btn_h = round(3.4 * em)
+        ab = dp.bottom - .8 * em - btn_h
+        d = pygame.Rect(round(x), round(y), round(w), round(ab - .6 * em - y))
+        self._desc_box(fs, d, em)
+        if p.map is None:
+            place = "Đang ở trong kho"
+        elif p.map == self.mid:
+            place = "Đang thả ở map này (%s)" % map_by_id(p.map)["name"]
+        else:
+            place = "Đang thả ở %s" % map_by_id(p.map)["name"]
+        f = F(.9, False)
+        ic = ui.icon("pin", round(.95 * em))
+        ty = d.y + .5 * em
+        if ic:
+            fs.blit(ic, (d.x + .7 * em, ty + .15 * em))
+        for k, l in enumerate(ui.wrap(place, f, d.w - 3.4 * em)):
+            ui.text(fs, l, f, cream, (d.x + (1.85 * em if k == 0 else .7 * em), ty), "topleft")
+            ty += 1.5 * em
+        bw = (w - .6 * em) / 2
+        r1 = pygame.Rect(round(x), round(ab), round(bw), btn_h)
+        r2 = pygame.Rect(round(x + bw + .6 * em), round(ab), round(bw), btn_h)
+        self._gm_btn(fs, r1, "THU HỒI", "red", em, disabled=p.map is None)
+        if p.map is not None:
+            hits.append((r1, lambda p=p: self.pet_recall(p)))
+        here = p.map == self.mid and not self.overview
+        if here:
+            self._gm_btn(fs, r2, "CHỌN PET", "green", em, "Điều khiển")
+            hits.append((r2, lambda p=p: self.pet_select(p)))
+        else:
+            self._gm_btn(fs, r2, "THẢ VÀO MAP", "green", em, map_by_id(self.mid)["name"])
+            hits.append((r2, lambda p=p: self.pet_place(p)))
+
+    def _detail_map(self, fs, dp, em, F, hits, cream):
+        mn = self.menu
+        x, w = dp.x + .9 * em, dp.w - 1.8 * em
+        y = dp.y + 1 * em
+        prev = pygame.Rect(round(x), round(y), round(w), round(8.6 * em))
+        pygame.draw.rect(fs, ui.hexc("#2b160a"), prev.inflate(.3 * em, .3 * em), border_radius=round(.65 * em))
+        pygame.draw.rect(fs, ui.hexc("#5a3516"), prev, border_radius=round(.5 * em))
+        inn = prev.inflate(-.6 * em, -.6 * em)
+        allm = mn["map"] == "__all"
+        if allm:
+            self._mosaic(fs, inn)
+        else:
+            fs.blit(self.map_img(mn["map"], inn.w, inn.h), inn.topleft)
+        y = prev.bottom + .6 * em
+        f = F(1.7)
+        ui.text(fs, "XEM TOÀN BỘ MAP" if allm else map_by_id(mn["map"])["name"].upper(), f, cream, (x, y), "topleft")
+        y += f.height() + .35 * em
+        btn_h = round(2.9 * em)
+        ab = dp.bottom - .8 * em - btn_h
+        d = pygame.Rect(round(x), round(y), round(w), round(ab - .6 * em - y))
+        self._desc_box(fs, d, em)
+        f = F(.9, False)
+        ty = d.y + .5 * em
+        fo = F(.9)
+        npet = sum(1 for p in self.pets if p.map)
+        if allm:
+            lines = [("paw", "Pet đang thả: ", "%d" % npet), (None, "Xem mọi map cùng lúc, bấm nhãn tên map để vào map đó.", None)]
+        else:
+            mid = mn["map"]
+            on = not self.overview and mid == self.mid
+            foes = ", ".join(dict.fromkeys(ENEMY_TYPES[wv["type"]].get("name", wv["type"]) for wv in BATTLE_CFG["waves"]))
+            lines = [("map", "Trạng thái: ", "Đang xem" if on else "Sẵn sàng"), ("paw", "Pet đang thả: ", "%d" % len(self.pets_on(mid))),
+                     ("alien", "Quái vật: ", foes if mid == self.battle_mid() else "Chưa có")]
+        fb = F(.9)
+        for ic, l, val in lines:
+            x0 = d.x + .7 * em
+            if ic:
+                im = ui.icon(ic, round(.95 * em))
+                if im:
+                    fs.blit(im, (x0, ty + .15 * em))
+                x0 += 1.5 * em
+            if val is None:
+                for l2 in ui.wrap(l, f, d.w - (x0 - d.x) - .7 * em):
+                    ui.text(fs, l2, f, cream, (x0, ty), "topleft")
+                    ty += 1.5 * em
+            else:
+                r = ui.text(fs, l, f, cream, (x0, ty), "topleft")
+                ui.text(fs, val, fb, (255, 255, 255), (r.right, ty), "topleft")
+                ty += 1.5 * em
+            if ic == "paw" and not allm:
+                mini = [p for p in self.pets_on(mn["map"])][:6]
+                for k, p in enumerate(mini):
+                    im = self.pet_img(p, 1.8 * em, 1.8 * em)
+                    if im:
+                        fs.blit(im, im.get_rect(center=(d.x + .7 * em + 1.5 * em + (k + .5) * 1.9 * em - 1.5 * em, ty + .9 * em)))
+                if mini:
+                    ty += 2.0 * em
+        r2 = pygame.Rect(0, round(ab), 0, btn_h)
+        if allm:
+            r2.x, r2.w = round(x), round(w)
+            self._gm_btn(fs, r2, "ĐANG XEM" if self.overview else "XEM TOÀN CẢNH", "green", em, disabled=self.overview)
+            if not self.overview:
+                hits.append((r2, self.menu_overview))
+        else:
+            mid = mn["map"]
+            bw = (w - .6 * em) / 2
+            if mid == self.battle_mid():
+                r1 = pygame.Rect(round(x), round(ab), round(bw), btn_h)
+                self._gm_btn(fs, r1, "VÀO TRẬN", "red", em)
+                hits.append((r1, self.start_pick))
+                r2.x, r2.w = round(x + bw + .6 * em), round(bw)
+            else:
+                r2.x, r2.w = round(x), round(w)
+            self._gm_btn(fs, r2, "XEM MAP", "green", em)
+            hits.append((r2, lambda mid=mid: self.menu_view_map(mid)))
+
+    # ---------- hành động trong menu ----------
+    def pet_recall(self, p):
+        p.map = None
+        p.tx = p.ty = None
+        p.path = p.dest = None
+        if self.selected is p:
+            self.selected = None
+        self.persist()
+        self.toast("%s đã về kho" % p.name)
+        self.menu_dirty = True
+
+    def pet_place(self, p):
+        self.place_pet(p, self.mid)
+        p.set_state("idle")
+        self.persist()
+        self.toast("%s đã vào %s" % (p.name, MAPS[self.map_i]["name"]))
+        self.menu_dirty = True
+
+    def pet_select(self, p):
+        self.selected = p
+        self.cancel_move(p)
+        self.menu_open_set(False)
+
+    def menu_overview(self):
+        self.overview = True
+        self.menu_open_set(False)
+        self.card_drag = self.ov_drag = None
+
+    def menu_view_map(self, mid):
+        self.overview = False
+        self.map_i = next(i for i, m in enumerate(MAPS) if m["id"] == mid)
+        self.cam_snap(center_pets=True)
+        self.persist()
+        self.menu_open_set(False)
+
+    def toggle_fullscreen(self):
+        try:
+            pygame.display.toggle_fullscreen()
+        except Exception as e:
+            print("[fullscreen]", e)
+
+    def menu_down(self, pos):
+        for r, fn in self.top_buttons:
+            if r.collidepoint(pos):
+                fn()
+                return
+        if self.menu_close.collidepoint(pos) or not self.menu_frame.collidepoint(pos):
+            self.menu_open_set(False)
+            return
+        for r, fn in self.menu_hits:
+            if r.collidepoint(pos):
+                fn()
+                return
+
+    # ---------- vẽ: chọn pet ----------
     def draw_pick(self):
         scr = self.screen
-        ov = pygame.Surface(WIN, pygame.SRCALPHA); ov.fill((0, 0, 0, 170)); scr.blit(ov, (0, 0))
-        t = self.big.render("Chon thu (toi da %d)" % BATTLE_CFG["maxPets"], True, (255, 255, 255))
-        scr.blit(t, (WIN[0] // 2 - t.get_width() // 2, 60))
+        W, H = WIN
+        ov = pygame.Surface(WIN, pygame.SRCALPHA); ov.fill((0, 0, 0, 89)); scr.blit(ov, (0, 0))
+        n = BATTLE_CFG["maxPets"]
+        sw, gap = 58, 4
+        bar = pygame.Rect(0, 0, n * sw + (n - 1) * gap + 16, sw + 12 + 6)
+        bar.midtop = (W // 2, 6)
+        ui.shadow(scr, bar, 10, 110, 4, 4)
+        ui.box(scr, bar, ui.hexc("#a85b22"), ui.hexc("#6e3512"), ui.hexc("#5e2f10"), 3, 10)
+        self.pick_slots = []
+        for i in range(n):
+            r = pygame.Rect(bar.x + 8 + i * (sw + gap), bar.y + 9, sw, sw)
+            p = self.picked[i] if i < len(self.picked) else None
+            if p:
+                ui.box(scr, r, ui.hexc("#cfe6b8"), ui.hexc("#cfe6b8"), ui.hexc("#7bd34a"), 2, 6)
+                im = self.pet_img(p, 50, 50)
+                if im:
+                    scr.blit(im, im.get_rect(center=r.center))
+                self.buttons.append((r, lambda p=p: self.toggle_pick(p)))
+            else:
+                rr = ui.rrect
+                pygame.draw.rect(scr, ui.hexc("#4a2410"), r, border_radius=6)
+                s = pygame.Surface((sw - 4, sw - 4), pygame.SRCALPHA); pygame.draw.rect(s, (0, 0, 0, 64), s.get_rect(), border_radius=4)
+                scr.blit(s, (r.x + 2, r.y + 2))
+        pw = min(720, round(W * .94))
+        panel = pygame.Rect(0, 84, pw, H - 84 - 14)
+        panel.centerx = W // 2
+        ui.shadow(scr, panel, 14, 110, 8, 6)
+        ui.box(scr, panel, ui.hexc("#8a4a1c"), ui.hexc("#6a3513"), ui.hexc("#c8793a"), 4, 14)
+        ui.text(scr, "Chọn pet ra trận %d/%d" % (len(self.picked), n), ui.font(20, False), ui.hexc("#ffe3b0"), (panel.centerx, panel.y + 22), "center")
+        g = pygame.Rect(panel.x + 18, panel.y + 42, panel.w - 36, panel.h - 42 - 62)
+        s = pygame.Surface(g.size, pygame.SRCALPHA); pygame.draw.rect(s, (61, 31, 12, 153), s.get_rect(), border_radius=8); scr.blit(s, g.topleft)
         self.cards = []
-        cw, ch, gap = 140, 190, 14
-        x0 = (WIN[0] - (cw + gap) * 4 + gap) // 2
+        inner = g.inflate(-16, -16)
+        cols = max(1, int((inner.w + 6) // (74 + 6)))
+        cw = (inner.w - 6 * (cols - 1)) / cols
         for i, p in enumerate(self.pets):
-            r = pygame.Rect(x0 + (i % 4) * (cw + gap), 120 + (i // 4) * (ch + gap), cw, ch)
+            r = pygame.Rect(round(inner.x + (i % cols) * (cw + 6)), inner.y + (i // cols) * (84 + 6), round(cw), 84)
             on = p in self.picked
-            pygame.draw.rect(scr, (255, 200, 60) if on else (60, 76, 100), r, border_radius=12)
-            im = self.thumb(p, 100)
+            card = pygame.Surface(r.size, pygame.SRCALPHA)
+            pygame.draw.rect(card, ui.hexc("#cfe6b8"), card.get_rect(), border_radius=6)
+            im = self.pet_img(p, 56, 56)
             if im:
-                scr.blit(im, im.get_rect(center=(r.centerx, r.y + 70)))
-            l = self.font.render(f"{p.name}  Lv{p.lv}", True, (20, 20, 30) if on else (255, 255, 255))
-            scr.blit(l, l.get_rect(center=(r.centerx, r.bottom - 38)))
-            e = self.small.render(f"EXP {p.exp}/{pet_exp_need(p.lv)}", True, (20, 20, 30) if on else (200, 210, 230))
-            scr.blit(e, e.get_rect(center=(r.centerx, r.bottom - 16)))
+                card.blit(im, im.get_rect(center=(r.w // 2, 34)))
+            ui.text(card, p.name, ui.font(11), ui.hexc("#2b3d1c"), (r.w // 2, 72), "center")
+            if on:
+                card.set_alpha(102)
+                pygame.draw.rect(card, ui.hexc("#7bd34a"), card.get_rect(), 2, border_radius=6)
+            scr.blit(card, r.topleft)
             self.cards.append((p, r))
-        by = WIN[1] - 62
-        self.btn(WIN[0] // 2 - 140, "Tiep tuc", self.start_prep, 130, on=bool(self.picked), y=by, h=38)
-        self.btn(WIN[0] // 2 + 10, "Quay lai", lambda: setattr(self, "mode", "free"), 130, y=by, h=38)
+        by = panel.bottom - 12 - 42
+        bs = ui.font(18)
+        # canh giữa 2 nút
+        ws = [bs.width(l) + 58 for l in ("Bắt đầu", "Hủy")]
+        x = panel.centerx - (sum(ws) + 14) // 2
+        for (lab, fn), wv in zip((("Bắt đầu", self.start_prep), ("Hủy", self.pick_cancel)), ws):
+            r = pygame.Rect(x, by, wv, 42)
+            ui.box(scr, r, ui.hexc("#b8651f"), ui.hexc("#8a4a1c"), ui.hexc("#c8793a"), 3, 8)
+            ui.text(scr, lab, bs, ui.hexc("#ffd08a"), r.center, "center")
+            self.buttons.append((r, fn))
+            x += wv + 14
 
+    def pick_cancel(self):
+        self.mode = "free"
+        self.cam_snap(center_pets=True)
+
+    # ---------- vẽ: chuẩn bị ----------
     def draw_prep(self):
         scr = self.screen
-        x = self.btn(8, "Bat dau", self.start_fight, 120, on=self.placed_count() > 0)
-        x = self.btn(x, "Quay lai", self.prep_back, 110)
-        h = self.small.render("Keo the vao map | bam the de tha / thu hoi (%d/%d)" % (self.placed_count(), BATTLE_CFG["maxPets"]),
-                              True, (230, 235, 245))
-        scr.blit(h, (x + 10, 14))
-        bar = pygame.Rect(0, WIN[1] - CARD_BAR_H, WIN[0], CARD_BAR_H)
-        ov = pygame.Surface(bar.size, pygame.SRCALPHA); ov.fill((10, 14, 22, 215)); scr.blit(ov, bar.topleft)
+        W, H = WIN
+        cards = self.picked
+        n = len(cards)
+        f14, f11, f12 = ui.font(14), ui.font(11), ui.font(12, False)
+        cw, cg = 68, 8
+        list_w = n * cw + max(0, n - 1) * cg
+        tw = 285
+        btn_go, btn_q = 86, 78
+        total = tw + 12 + list_w + 12 + btn_go + 12 + btn_q + 28
+        bar = pygame.Rect(0, 0, min(round(W * .96), total), 107)
+        bar.midbottom = (W // 2, H - 12)
+        ui.shadow(scr, bar, 16, 130, 6, 8)
+        s = pygame.Surface(bar.size, pygame.SRCALPHA); pygame.draw.rect(s, (20, 28, 16, 230), s.get_rect(), border_radius=16); scr.blit(s, bar.topleft)
+        x = bar.x + 14
+        ui.icon_text(scr, "swords", "Chuẩn bị", f14, ui.hexc("#eaf6d4"), (x + 40, bar.centery - 16), 5, ih=15)
+        sub = "Kéo thẻ pet vào map · bấm thẻ để thả / thu hồi (%d/%d)" % (self.placed_count(), BATTLE_CFG["maxPets"])
+        yy = bar.centery - 4
+        for l in ui.wrap(sub, f12, tw - 6):
+            im = f12.render(l, ui.hexc("#eaf6d4")); im = im.copy(); im.set_alpha(190)
+            scr.blit(im, (x, yy)); yy += 15
+        x += tw + 12
         self.prep_cards = []
-        for i, p in enumerate(self.picked):
-            r = pygame.Rect(16 + i * 112, bar.y + 8, 102, CARD_BAR_H - 16)
-            pygame.draw.rect(scr, (255, 200, 60) if p.placed else (60, 76, 100), r, border_radius=10)
-            im = self.thumb(p, 60)
+        for p in cards:
+            r = pygame.Rect(x, bar.y + 10, cw, bar.h - 20)
+            on = p.placed
+            sf = pygame.Surface(r.size, pygame.SRCALPHA)
+            pygame.draw.rect(sf, (123, 211, 74, 38) if on else (255, 255, 255, 20), sf.get_rect(), border_radius=12)
+            if on:
+                pygame.draw.rect(sf, ui.hexc("#7bd34a"), sf.get_rect(), 2, border_radius=12)
+            im = self.pet_img(p, 48, 48)
             if im:
-                scr.blit(im, im.get_rect(center=(r.centerx, r.y + 42)))
-            l = self.small.render(p.name, True, (20, 20, 30) if p.placed else (255, 255, 255))
-            scr.blit(l, l.get_rect(center=(r.centerx, r.bottom - 14)))
+                sf.blit(im, im.get_rect(center=(cw // 2, 34)))
+            ui.text(sf, p.name, f11, ui.hexc("#eaf6d4"), (cw // 2, r.h - 12), "center")
+            if on and p.placed and not self._ready(p):
+                pass
+            scr.blit(sf, r.topleft)
             self.prep_cards.append((p, r))
+            x += cw + cg
+        x += 12 - cg
+        ok = self.placed_count() > 0
+        r = pygame.Rect(x, bar.centery - 21, btn_go, 42)
+        ui.pill(scr, r, ui.hexc("#6fd13e")[:3], ui.hexc("#3d9a1e")[:3], "Bắt đầu", ui.font(15), dim=not ok)
+        self.buttons.append((r, self.start_fight))
+        r = pygame.Rect(x + btn_go + 12, bar.centery - 21, btn_q, 42)
+        ui.pill(scr, r, (255, 255, 255), (255, 255, 255), "Thoát", ui.font(15), fill_alpha=38)
+        self.buttons.append((r, self.prep_back))
+        self.prep_bar = bar
         d = self.card_drag
         if d and d["moved"]:
-            im = self.thumb(d["p"], 90)
+            im = self.pet_img(d["p"], 72, 72)
             if im:
-                scr.blit(im, im.get_rect(midbottom=self.mouse))
+                g = im.copy(); g.set_alpha(224)
+                scr.blit(g, g.get_rect(center=(self.mouse[0], self.mouse[1] - 29)))
 
+    def _ready(self, p):
+        return True
+
+    # ---------- vẽ: HUD trận ----------
+    def draw_hud(self):
+        scr = self.screen
+        W = WIN[0]
+        waves = BATTLE_CFG["waves"]
+        total = sum(w["count"] for w in waves)
+        left = total - self.kills
+        mine = sum(1 for p in self.fighters if p.hp > 0)
+        t = "Đợt %d/%d  ·  Địch còn: %d  ·  Pet: %d/%d" % (min(self.wave + 1, len(waves)), len(waves), left, mine, len(self.fighters))
+        f = ui.font(16)
+        r = pygame.Rect(0, 14, f.width(t) + 40, 34); r.centerx = W // 2
+        ui.shadow(scr, r, 17, 100, 4, 3)
+        s = pygame.Surface(r.size, pygame.SRCALPHA); pygame.draw.rect(s, (20, 28, 16, 217), s.get_rect(), border_radius=17); scr.blit(s, r.topleft)
+        ui.text(scr, t, f, (255, 255, 255), r.center, "center")
+        g = self.top_btn_rect(2)
+        ui.wood_icon_btn(scr, g, "gear", on=self.sp_open)
+        self.top_buttons.append((g, lambda: setattr(self, "sp_open", not self.sp_open)))
+        self.buttons = self.top_buttons + self.buttons
+
+    def draw_fight_settings(self):
+        if not self.sp_open:
+            return
+        scr = self.screen
+        W, H = WIN
+        ov = pygame.Surface(WIN, pygame.SRCALPHA); ov.fill((0, 0, 0, 128)); scr.blit(ov, (0, 0))
+        card = pygame.Rect(0, 0, 360, 206); card.center = (W // 2, H // 2)
+        ui.shadow(scr, card, 16, 140, 10, 8)
+        ui.box(scr, card, ui.hexc("#8a4a1c"), ui.hexc("#5e2f10"), ui.hexc("#d9a05a"), 3, 16)
+        cream = ui.hexc("#fff1d6")
+        ui.icon_text(scr, "gear", "Cài đặt", ui.font(22), cream, (card.centerx, card.y + 32), 6, ih=22)
+        self.sp_hits = []
+        y = card.y + 70
+        ui.text(scr, "Tốc độ", ui.font(16), cream, (card.x + 22, y), "midleft")
+        x = card.right - 22
+        for sp in (4, 2, 1):
+            r = pygame.Rect(0, 0, 46, 34); r.midright = (x, y)
+            on = self.speed == sp
+            pygame.draw.rect(scr, ui.hexc("#a4e27a") if on else ui.hexc("#ffd08a", 85), r, border_radius=10)
+            inn = r.inflate(-4, -4)
+            sf = pygame.Surface(inn.size, pygame.SRCALPHA)
+            pygame.draw.rect(sf, ui.hexc("#4a8a2a") if on else (0, 0, 0, 64), sf.get_rect(), border_radius=8); scr.blit(sf, inn.topleft)
+            ui.text(scr, "x%d" % sp, ui.font(15), (255, 255, 255), r.center, "center")
+            self.sp_hits.append((r, lambda sp=sp: setattr(self, "speed", sp)))
+            x -= 52
+        y += 46
+        ui.text(scr, "Tự động đánh", ui.font(16), cream, (card.x + 22, y - 6), "midleft")
+        ui.text(scr, "pet không được chọn", ui.font(11, False), cream, (card.x + 22, y + 11), "midleft")
+        r = pygame.Rect(0, 0, 62, 34); r.midright = (card.right - 22, y)
+        pygame.draw.rect(scr, ui.hexc("#a4e27a") if self.auto else ui.hexc("#ffd08a", 85), r, border_radius=10)
+        inn = r.inflate(-4, -4)
+        sf = pygame.Surface(inn.size, pygame.SRCALPHA)
+        pygame.draw.rect(sf, ui.hexc("#4a8a2a") if self.auto else (0, 0, 0, 64), sf.get_rect(), border_radius=8); scr.blit(sf, inn.topleft)
+        ui.text(scr, "Bật" if self.auto else "Tắt", ui.font(15), (255, 255, 255), r.center, "center")
+        self.sp_hits.append((r, lambda: setattr(self, "auto", not self.auto)))
+        y += 48
+        bw = (card.w - 44 - 12) // 2
+        r1 = pygame.Rect(card.x + 22, y - 18, bw, 38)
+        ui.pill(scr, r1, ui.hexc("#6fd13e")[:3], ui.hexc("#3d9a1e")[:3], "Tiếp tục", ui.font(15))
+        self.sp_hits.append((r1, lambda: setattr(self, "sp_open", False)))
+        r2 = pygame.Rect(card.x + 22 + bw + 12, y - 18, bw, 38)
+        ui.pill(scr, r2, ui.hexc("#e0583a")[:3], ui.hexc("#a82a14")[:3], "Thoát trận", ui.font(15))
+        self.sp_hits.append((r2, self.quit_fight))
+
+    def quit_fight(self):
+        self.sp_open = False
+        self.back_free()
+
+    # ---------- vẽ: kết quả ----------
     def draw_result(self):
         scr = self.screen
-        ov = pygame.Surface(WIN, pygame.SRCALPHA); ov.fill((0, 0, 0, 190)); scr.blit(ov, (0, 0))
-        win, rows = self.result
-        t = self.big.render("CHIEN THANG!" if win else "THAT BAI", True, (255, 220, 80) if win else (255, 100, 90))
-        scr.blit(t, (WIN[0] // 2 - t.get_width() // 2, 100))
-        for i, (n, g, lv, up) in enumerate(rows):
-            s = f"{n}: +{g} EXP  Lv{lv}" + ("  LEN CAP!" if up else "")
-            scr.blit(self.font.render(s, True, (255, 255, 255)), (WIN[0] // 2 - 140, 190 + i * 34))
-        r = pygame.Rect(WIN[0] // 2 - 70, 420, 140, 38)
-        pygame.draw.rect(scr, (255, 200, 60), r, border_radius=8)
-        tt = self.font.render("Tiep tuc", True, (20, 20, 30)); scr.blit(tt, tt.get_rect(center=r.center))
+        W, H = WIN
+        ov = pygame.Surface(WIN, pygame.SRCALPHA); ov.fill((0, 0, 0, 140)); scr.blit(ov, (0, 0))
+        R = self.result
+        rows = R["rows"]
+        ch = 24 * 2 + 40 + 12 + 4 * 24 + 12 + 28 * (len(rows) + 1) + 18 + 40
+        card = pygame.Rect(0, 0, 440, min(H - 16, ch + 24)); card.center = (W // 2, H // 2)
+        ui.shadow(scr, card, 20, 150, 10, 10)
+        pygame.draw.rect(scr, ui.hexc("#1b2814"), card, border_radius=20)
+        c = ui.hexc("#eaf6d4"); gold = ui.hexc("#ffd54a")
+        y = card.y + 24
+        ui.icon_text(scr, "trophy" if R["win"] else "skull", "Chiến thắng!" if R["win"] else "Thất bại", ui.font(32), c, (card.centerx, y + 18), 8, ih=32)
+        y += 52
+        f = ui.font(15)
+        mm, ss = int(R["time"] // 60), int(R["time"] % 60)
+        for ic, a, b, col in (("clock", "Thời gian: ", "%d:%02d" % (mm, ss), c),
+                              ("alien", "Hạ gục: ", "%d/%d địch" % (R["kills"], R["total"]), c),
+                              ("paw", "Pet sống sót: ", "%d/%d" % (R["alive"], len(rows)), c),
+                              ("stars", "Mỗi pet nhận: ", "+%d EXP" % R["gain"], gold)):
+            wa, wb = f.width(a), f.width(b)
+            im = ui.icon(ic, 16)
+            tot = 20 + wa + wb
+            x = card.centerx - tot / 2
+            if im:
+                scr.blit(im, (x, y + 10 - im.get_height() / 2))
+            ui.text(scr, a, f, c, (x + 20, y + 10), "midleft")
+            ui.text(scr, b, ui.font(15), col if col == gold else (255, 255, 255), (x + 20 + wa, y + 10), "midleft")
+            y += 24
+        y += 10
+        x0, x1 = card.x + 28, card.right - 28
+        cols = [x0, x0 + 120, x0 + 215, x1]
+        fh = ui.font(14)
+        ui.text(scr, "Pet", fh, c, (cols[0], y), "topleft")
+        ui.text(scr, "Sát thương", fh, c, (cols[1] + 80, y), "topright")
+        ui.text(scr, "Máu", fh, c, (cols[2] + 50, y), "topright")
+        ui.text(scr, "Cấp", fh, c, (cols[3], y), "topright")
+        y += 26
+        fr = ui.font(14, False)
+        for rw in rows:
+            pygame.draw.line(scr, (52, 64, 48), (x0, y - 2), (x1, y - 2))
+            ui.text(scr, rw["name"], fr, c, (cols[0], y), "topleft")
+            ui.text(scr, str(rw["dmg"]), fr, c, (cols[1] + 80, y), "topright")
+            ui.text(scr, "✖" if rw["dead"] else "%d/%d" % (rw["hp"], rw["max"]), fr, c, (cols[2] + 50, y), "topright")
+            small = ui.font(11, False)
+            tail = ("%d/%d" % (rw["exp"], rw["need"])) if rw["need"] else "MAX"
+            tw = small.width(tail)
+            ui.text(scr, tail, small, c, (cols[3], y + 3), "topright")
+            lab = ("Lv %d→%d" % (rw["from"], rw["to"])) if rw["to"] > rw["from"] else "Lv %d" % rw["to"]
+            ui.text(scr, ("⬆ " if False else "") + lab, ui.font(14), gold if rw["to"] > rw["from"] else c, (cols[3] - tw - 6, y), "topright")
+            y += 28
+        y += 12
+        r = pygame.Rect(0, 0, 150, 40); r.midtop = (card.centerx, y)
+        ui.pill(scr, r, ui.hexc("#6fd13e")[:3], ui.hexc("#3d9a1e")[:3], "Về phòng chờ", ui.font(15))
         self.buttons.append((r, self.back_free))
