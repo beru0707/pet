@@ -144,6 +144,7 @@ class Game:
         self.floats, self.projs, self.enemies = [], [], []
         self.result = None
         self.clock_t = 0.0
+        self.save_t = 0.0
         self.mouse = (0, 0)
         self.cam = [0.0, 0.0]
         self.cam_snap(center_pets=True)
@@ -564,6 +565,11 @@ class Game:
     def update(self, dt):
         self.clock_t += dt
         self.toast_t = max(0, self.toast_t - dt)
+        self.save_t += dt
+        if self.save_t >= 10:   # tự lưu: trên web đóng tab không phát sự kiện thoát
+            self.save_t = 0.0
+            if self.mode in ("free", "pick"):
+                self.persist()
         self.touch.on = (self.mode == "fight") or (self.mode == "free" and not self.overview)
         self.touch.show_jump = self.mode == "free"
         if self.mode == "fight":
