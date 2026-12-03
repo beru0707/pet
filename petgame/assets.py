@@ -12,10 +12,16 @@ def load_image(rel, alpha=True):
     if rel in _img_cache:
         return _img_cache[rel]
     surf = None
-    try:
-        surf = pygame.image.load(str(ROOT / rel))
-        surf = surf.convert_alpha() if alpha else surf.convert()
-    except (pygame.error, FileNotFoundError):
+    # bản web (pygbag) có thể không đọc được WebP: workflow đổi sang .png / .jpg, ở đây tự thử lần lượt
+    tries = [rel] + ([rel[:-5] + ext for ext in (".png", ".jpg")] if rel.endswith(".webp") else [])
+    for r in tries:
+        try:
+            surf = pygame.image.load(str(ROOT / r))
+            surf = surf.convert_alpha() if alpha else surf.convert()
+            break
+        except (pygame.error, FileNotFoundError):
+            continue
+    if surf is None:
         print("[ASSETS] không đọc được", rel)
     _img_cache[rel] = surf
     return surf

@@ -29,6 +29,19 @@ jobs:
           pip install pygbag
           mkdir chienthu                       # pygbag lấy tên ứng dụng theo tên thư mục
           cp -r main.py petgame Character Enemy assets chienthu/
+          # trình chạy pygbag không chắc đọc được WebP: đổi ảnh trong bản web sang PNG (nền map -> JPG), game tự thử .png/.jpg
+          pip install pillow
+          python - <<'PY'
+          import glob, os
+          from PIL import Image
+          for f in glob.glob("chienthu/**/*.webp", recursive=True):
+              im = Image.open(f)
+              if "/background/" in f:
+                  im.convert("RGB").save(f[:-5] + ".jpg", quality=90)
+              else:
+                  im.save(f[:-5] + ".png", optimize=True)
+              os.remove(f)
+          PY
           python -m pygbag --build chienthu
           ls -la chienthu/build/web
       - uses: actions/upload-pages-artifact@v3
