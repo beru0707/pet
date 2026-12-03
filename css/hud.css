@@ -1,6 +1,0 @@
-/* ==================================================================
-   Thông báo (toast)
-   ================================================================== */
-/* TOAST */
-#toast{position:absolute;top:15%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.85);color:#fff;padding:10px 24px;border-radius:99px;font-size:16px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .3s;z-index:60;border:2px solid #fff5}
-#toast.show{opacity:1}

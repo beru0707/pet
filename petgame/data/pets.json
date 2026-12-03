@@ -101,14 +101,14 @@
   "Chicken": {
    "extra": {
     "walk": {
-     "src": "Character/CHICKEN/03-Walk/03-Walk.png",
+     "src": "Character/CHICKEN/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.705
     },
     "idle": {
-     "src": "Character/CHICKEN/01-Idle/02-Idle_Blink.png",
+     "src": "Character/CHICKEN/01-Idle/02-Idle_Blink.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
@@ -116,7 +116,7 @@
      "scale": 0.995
     },
     "attack": {
-     "src": "Character/CHICKEN/02-Throw/02-Throw.png",
+     "src": "Character/CHICKEN/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -124,7 +124,7 @@
      "dx": 0.004
     },
     "run": {
-     "src": "Character/CHICKEN/04-Run/04-Run.png",
+     "src": "Character/CHICKEN/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -132,28 +132,28 @@
      "dy": 0.012
     },
     "jumpup": {
-     "src": "Character/CHICKEN/06-Jump/01-Jump_Up.png",
+     "src": "Character/CHICKEN/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.004
     },
     "jumpfall": {
-     "src": "Character/CHICKEN/06-Jump/02-Jump_Fall.png",
+     "src": "Character/CHICKEN/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": -0.008
     },
     "jumpthrow": {
-     "src": "Character/CHICKEN/06-Jump/03-Jump_Throw.png",
+     "src": "Character/CHICKEN/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.027
     },
     "hurt": {
-     "src": "Character/CHICKEN/07-Hurt/01-Hurt.png",
+     "src": "Character/CHICKEN/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
@@ -161,14 +161,14 @@
      "dy": -0.008
     },
     "dizzy": {
-     "src": "Character/CHICKEN/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/CHICKEN/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
      "dx": -0.012
     },
     "dead": {
-     "src": "Character/CHICKEN/08-Dead/08-Dead.png",
+     "src": "Character/CHICKEN/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -180,14 +180,14 @@
   "Ducky": {
    "extra": {
     "walk": {
-     "src": "Character/DUCKY/03-Walk/03-Walk.png",
+     "src": "Character/DUCKY/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.711
     },
     "idle": {
-     "src": "Character/DUCKY/01-Idle/02-Idle_Blink.png",
+     "src": "Character/DUCKY/01-Idle/02-Idle_Blink.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
@@ -196,7 +196,7 @@
      "dy": 0.004
     },
     "attack": {
-     "src": "Character/DUCKY/02-Throw/02-Throw.png",
+     "src": "Character/DUCKY/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -205,7 +205,7 @@
      "dy": 0.004
     },
     "run": {
-     "src": "Character/DUCKY/04-Run/04-Run.png",
+     "src": "Character/DUCKY/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -213,28 +213,28 @@
      "dy": 0.012
     },
     "jumpup": {
-     "src": "Character/DUCKY/06-Jump/01-Jump_Up.png",
+     "src": "Character/DUCKY/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.008
     },
     "jumpfall": {
-     "src": "Character/DUCKY/06-Jump/02-Jump_Fall.png",
+     "src": "Character/DUCKY/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": -0.004
     },
     "jumpthrow": {
-     "src": "Character/DUCKY/06-Jump/03-Jump_Throw.png",
+     "src": "Character/DUCKY/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.027
     },
     "hurt": {
-     "src": "Character/DUCKY/07-Hurt/01-Hurt.png",
+     "src": "Character/DUCKY/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
@@ -242,7 +242,7 @@
      "dy": -0.004
     },
     "dizzy": {
-     "src": "Character/DUCKY/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/DUCKY/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -250,7 +250,7 @@
      "dy": 0.004
     },
     "dead": {
-     "src": "Character/DUCKY/08-Dead/08-Dead.png",
+     "src": "Character/DUCKY/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -262,14 +262,14 @@
   "Penguin": {
    "extra": {
     "walk": {
-     "src": "Character/PENGUIN/03-Walk/03-Walk.png",
+     "src": "Character/PENGUIN/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.708
     },
     "idle": {
-     "src": "Character/PENGUIN/01-Idle/02-Idle_Blink.png",
+     "src": "Character/PENGUIN/01-Idle/02-Idle_Blink.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
@@ -279,7 +279,7 @@
      "dy": 0.004
     },
     "attack": {
-     "src": "Character/PENGUIN/02-Throw/02-Throw.png",
+     "src": "Character/PENGUIN/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -288,7 +288,7 @@
      "dy": 0.004
     },
     "run": {
-     "src": "Character/PENGUIN/04-Run/04-Run.png",
+     "src": "Character/PENGUIN/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -296,28 +296,28 @@
      "dy": 0.012
     },
     "jumpup": {
-     "src": "Character/PENGUIN/06-Jump/01-Jump_Up.png",
+     "src": "Character/PENGUIN/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.008
     },
     "jumpfall": {
-     "src": "Character/PENGUIN/06-Jump/02-Jump_Fall.png",
+     "src": "Character/PENGUIN/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.008
     },
     "jumpthrow": {
-     "src": "Character/PENGUIN/06-Jump/03-Jump_Throw.png",
+     "src": "Character/PENGUIN/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.027
     },
     "hurt": {
-     "src": "Character/PENGUIN/07-Hurt/01-Hurt.png",
+     "src": "Character/PENGUIN/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
@@ -325,7 +325,7 @@
      "dy": -0.004
     },
     "dizzy": {
-     "src": "Character/PENGUIN/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/PENGUIN/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -333,7 +333,7 @@
      "dy": 0.004
     },
     "dead": {
-     "src": "Character/PENGUIN/08-Dead/08-Dead.png",
+     "src": "Character/PENGUIN/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -345,14 +345,14 @@
   "Piggy": {
    "extra": {
     "walk": {
-     "src": "Character/PIGGY/03-Walk/03-Walk.png",
+     "src": "Character/PIGGY/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.681
     },
     "idle": {
-     "src": "Character/PIGGY/01-Idle/02-Idle_Blink.png",
+     "src": "Character/PIGGY/01-Idle/02-Idle_Blink.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
@@ -360,7 +360,7 @@
      "dx": 0.004
     },
     "attack": {
-     "src": "Character/PIGGY/02-Throw/02-Throw.png",
+     "src": "Character/PIGGY/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -369,7 +369,7 @@
      "dx": 0.018
     },
     "run": {
-     "src": "Character/PIGGY/04-Run/04-Run.png",
+     "src": "Character/PIGGY/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -378,42 +378,42 @@
      "dy": 0.02
     },
     "jumpup": {
-     "src": "Character/PIGGY/06-Jump/01-Jump_Up.png",
+     "src": "Character/PIGGY/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.002
     },
     "jumpfall": {
-     "src": "Character/PIGGY/06-Jump/02-Jump_Fall.png",
+     "src": "Character/PIGGY/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": -0.002
     },
     "jumpthrow": {
-     "src": "Character/PIGGY/06-Jump/03-Jump_Throw.png",
+     "src": "Character/PIGGY/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.033
     },
     "hurt": {
-     "src": "Character/PIGGY/07-Hurt/01-Hurt.png",
+     "src": "Character/PIGGY/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
      "dx": 0.043
     },
     "dizzy": {
-     "src": "Character/PIGGY/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/PIGGY/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
      "dx": -0.016
     },
     "dead": {
-     "src": "Character/PIGGY/08-Dead/08-Dead.png",
+     "src": "Character/PIGGY/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -424,14 +424,14 @@
   "Polar": {
    "extra": {
     "walk": {
-     "src": "Character/POLAR/03-Walk/03-Walk.png",
+     "src": "Character/POLAR/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.711
     },
     "idle": {
-     "src": "Character/POLAR/01-Idle/02-Idle_Blink.png",
+     "src": "Character/POLAR/01-Idle/02-Idle_Blink.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
@@ -440,7 +440,7 @@
      "dx": -0.002
     },
     "attack": {
-     "src": "Character/POLAR/02-Throw/02-Throw.png",
+     "src": "Character/POLAR/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -449,7 +449,7 @@
      "dx": 0.004
     },
     "run": {
-     "src": "Character/POLAR/04-Run/04-Run.png",
+     "src": "Character/POLAR/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -457,42 +457,42 @@
      "dy": 0.016
     },
     "jumpup": {
-     "src": "Character/POLAR/06-Jump/01-Jump_Up.png",
+     "src": "Character/POLAR/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.006
     },
     "jumpfall": {
-     "src": "Character/POLAR/06-Jump/02-Jump_Fall.png",
+     "src": "Character/POLAR/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": -0.006
     },
     "jumpthrow": {
-     "src": "Character/POLAR/06-Jump/03-Jump_Throw.png",
+     "src": "Character/POLAR/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.033
     },
     "hurt": {
-     "src": "Character/POLAR/07-Hurt/01-Hurt.png",
+     "src": "Character/POLAR/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
      "dx": 0.025
     },
     "dizzy": {
-     "src": "Character/POLAR/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/POLAR/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
      "dx": -0.012
     },
     "dead": {
-     "src": "Character/POLAR/08-Dead/08-Dead.png",
+     "src": "Character/POLAR/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -503,21 +503,21 @@
   "Reindeer": {
    "extra": {
     "walk": {
-     "src": "Character/REINDEER/03-Walk/03-Walk.png",
+     "src": "Character/REINDEER/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.554
     },
     "idle": {
-     "src": "Character/REINDEER/01-Idle/02-Idle_Blink.png",
+     "src": "Character/REINDEER/01-Idle/02-Idle_Blink.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "fps": 10
     },
     "attack": {
-     "src": "Character/REINDEER/02-Throw/02-Throw.png",
+     "src": "Character/REINDEER/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -526,7 +526,7 @@
      "dx": 0.01
     },
     "run": {
-     "src": "Character/REINDEER/04-Run/04-Run.png",
+     "src": "Character/REINDEER/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -535,42 +535,42 @@
      "dy": 0.012
     },
     "jumpup": {
-     "src": "Character/REINDEER/06-Jump/01-Jump_Up.png",
+     "src": "Character/REINDEER/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.002
     },
     "jumpfall": {
-     "src": "Character/REINDEER/06-Jump/02-Jump_Fall.png",
+     "src": "Character/REINDEER/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.016
     },
     "jumpthrow": {
-     "src": "Character/REINDEER/06-Jump/03-Jump_Throw.png",
+     "src": "Character/REINDEER/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.039
     },
     "hurt": {
-     "src": "Character/REINDEER/07-Hurt/01-Hurt.png",
+     "src": "Character/REINDEER/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
      "dx": 0.043
     },
     "dizzy": {
-     "src": "Character/REINDEER/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/REINDEER/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
      "dx": -0.02
     },
     "dead": {
-     "src": "Character/REINDEER/08-Dead/08-Dead.png",
+     "src": "Character/REINDEER/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -582,14 +582,14 @@
   "Tanuki": {
    "extra": {
     "walk": {
-     "src": "Character/TANUKI/03-Walk/03-Walk.png",
+     "src": "Character/TANUKI/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.699
     },
     "idle": {
-     "src": "Character/TANUKI/01-Idle/01-Idle.png",
+     "src": "Character/TANUKI/01-Idle/01-Idle.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
@@ -597,7 +597,7 @@
      "dx": -0.002
     },
     "attack": {
-     "src": "Character/TANUKI/02-Throw/02-Throw.png",
+     "src": "Character/TANUKI/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -605,49 +605,49 @@
      "scale": 0.979
     },
     "run": {
-     "src": "Character/TANUKI/04-Run/04-Run.png",
+     "src": "Character/TANUKI/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
      "dy": 0.016
     },
     "jumpup": {
-     "src": "Character/TANUKI/06-Jump/01-Jump_Up.png",
+     "src": "Character/TANUKI/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.006
     },
     "jumpfall": {
-     "src": "Character/TANUKI/06-Jump/02-Jump_Fall.png",
+     "src": "Character/TANUKI/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.01
     },
     "jumpthrow": {
-     "src": "Character/TANUKI/06-Jump/03-Jump_Throw.png",
+     "src": "Character/TANUKI/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.023
     },
     "hurt": {
-     "src": "Character/TANUKI/07-Hurt/01-Hurt.png",
+     "src": "Character/TANUKI/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
      "dx": 0.016
     },
     "dizzy": {
-     "src": "Character/TANUKI/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/TANUKI/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
      "dx": -0.008
     },
     "dead": {
-     "src": "Character/TANUKI/08-Dead/08-Dead.png",
+     "src": "Character/TANUKI/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -658,14 +658,14 @@
   "Teddy": {
    "extra": {
     "walk": {
-     "src": "Character/TEDDY/03-Walk/03-Walk.png",
+     "src": "Character/TEDDY/03-Walk/03-Walk.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
      "stride": 0.711
     },
     "idle": {
-     "src": "Character/TEDDY/01-Idle/02-Idle_Blink.png",
+     "src": "Character/TEDDY/01-Idle/02-Idle_Blink.webp",
      "cols": 4,
      "rows": 3,
      "max": 176,
@@ -674,7 +674,7 @@
      "dx": -0.002
     },
     "attack": {
-     "src": "Character/TEDDY/02-Throw/02-Throw.png",
+     "src": "Character/TEDDY/02-Throw/02-Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
@@ -683,7 +683,7 @@
      "dx": 0.004
     },
     "run": {
-     "src": "Character/TEDDY/04-Run/04-Run.png",
+     "src": "Character/TEDDY/04-Run/04-Run.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
@@ -691,42 +691,42 @@
      "dy": 0.016
     },
     "jumpup": {
-     "src": "Character/TEDDY/06-Jump/01-Jump_Up.png",
+     "src": "Character/TEDDY/06-Jump/01-Jump_Up.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": 0.006
     },
     "jumpfall": {
-     "src": "Character/TEDDY/06-Jump/02-Jump_Fall.png",
+     "src": "Character/TEDDY/06-Jump/02-Jump_Fall.webp",
      "cols": 5,
      "rows": 1,
      "max": 176,
      "dx": -0.006
     },
     "jumpthrow": {
-     "src": "Character/TEDDY/06-Jump/03-Jump_Throw.png",
+     "src": "Character/TEDDY/06-Jump/03-Jump_Throw.webp",
      "cols": 4,
      "rows": 2,
      "max": 176,
      "dx": -0.033
     },
     "hurt": {
-     "src": "Character/TEDDY/07-Hurt/01-Hurt.png",
+     "src": "Character/TEDDY/07-Hurt/01-Hurt.webp",
      "cols": 3,
      "rows": 2,
      "max": 176,
      "dx": 0.025
     },
     "dizzy": {
-     "src": "Character/TEDDY/07-Hurt/02-Hurt_Dizzy.png",
+     "src": "Character/TEDDY/07-Hurt/02-Hurt_Dizzy.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
      "dx": -0.012
     },
     "dead": {
-     "src": "Character/TEDDY/08-Dead/08-Dead.png",
+     "src": "Character/TEDDY/08-Dead/08-Dead.webp",
      "cols": 5,
      "rows": 2,
      "max": 176,
