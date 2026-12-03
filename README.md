@@ -71,7 +71,7 @@ Mỗi hoạt ảnh trong JSON là `{src, cols, rows, max, frames?, fps?, scale?,
 - Map chiến đấu (`BATTLE_CFG["map"]`) nên là map thường (ảnh nền): quái chưa biết tìm đường trên map dạng ô.
 - Ở chế độ toàn cảnh, map dạng ô chỉ hiện nền (không hiện cây và nhà).
 - Chỉ vào được web qua máy chủ (pygbag / itch.io / GitHub Pages); mở `file://` sẽ không nạp được ảnh.
-- `assets/background/jura.png` nặng ~12 MB; đổi sang `.webp` (rồi sửa `bg` trong `MAPS`) sẽ giúp bản web tải nhanh hơn.
+- Toàn bộ ảnh dùng định dạng WebP (sprite và tileset nén không mất dữ liệu, ảnh nền Jura nén chất lượng 92) để bản web tải nhanh. Thêm ảnh PNG mới thì đổi sang WebP trước, ví dụ `python -c "from PIL import Image; Image.open('a.png').save('a.webp', lossless=True, quality=100, method=6)"`, rồi ghi đường dẫn `.webp` vào JSON / `MAPS`.
 
 ## 6. Hướng cải tiến gợi ý
 

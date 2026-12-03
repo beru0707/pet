@@ -18,10 +18,10 @@ WALK_POLY = [(90, 170), (CW - 90, 170), (CW - 90, 960), (90, 960)]
 
 MAPS = [
     {"id": "grass", "name": "Đồng cỏ", "bg": "assets/background/grass.webp",
-     "tilemap": "assets/maps/grass.json", "tileset": "assets/maps/spritesheet.png"},
+     "tilemap": "assets/maps/grass.json", "tileset": "assets/maps/spritesheet.webp"},
     {"id": "fire", "name": "Lửa", "bg": "assets/background/fire.webp"},
     {"id": "beach", "name": "Bãi biển", "bg": "assets/background/beach.webp"},
-    {"id": "jura", "name": "Jura Tempest", "bg": "assets/background/jura.png"},
+    {"id": "jura", "name": "Jura Tempest", "bg": "assets/background/jura.webp"},
 ]
 PETS_START_PLACED = True
 
