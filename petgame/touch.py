@@ -6,17 +6,20 @@ Phím WASD / Enter / Space vẫn dùng song song (xem Game.move_vec).
 import math
 import pygame
 
-JOY_R = 78          # bán kính vòng ngoài của cần
+from . import ui
+
+JOY_R = 64          # bán kính vòng ngoài của cần (khớp bản gốc: 128px)
 JOY_DEAD = 0.25     # vùng chết ở giữa (tỉ lệ)
 
 
 class Touch:
     def __init__(self, win):
         self.W, self.H = win
-        self.joy_c = (118, self.H - 112)
-        self.atk_c, self.atk_r = (self.W - 92, self.H - 108), 48
-        self.jump_c, self.jump_r = (self.W - 196, self.H - 70), 36
+        self.joy_c = (112, self.H - 120)                      # trái 48, đáy 56, đường kính 128
+        self.atk_c, self.atk_r = (self.W - 54, self.H - 54), 38     # nút ⚔️ 76px
+        self.jump_c, self.jump_r = (self.W - 54, self.H - 132), 28  # nút 🦘 56px, ngay trên nút đánh
         self.on = True            # Game bật / tắt theo chế độ
+        self.show_atk = True
         self.show_jump = True
         self.vec = (0.0, 0.0)
         self.knob = (0.0, 0.0)
@@ -30,7 +33,7 @@ class Touch:
         """Điểm bấm có nằm trên điều khiển ảo không (để các thao tác khác bỏ qua)."""
         if not self.on:
             return False
-        return (self._in(pos, self.joy_c, JOY_R * 1.25) or self._in(pos, self.atk_c, self.atk_r)
+        return (self._in(pos, self.joy_c, JOY_R * 1.25) or (self.show_atk and self._in(pos, self.atk_c, self.atk_r))
                 or (self.show_jump and self._in(pos, self.jump_c, self.jump_r)))
 
     def tracking(self, pid):
@@ -60,7 +63,7 @@ class Touch:
                 self.joy_id = pid
                 self._drive(pos)
                 return True
-            if self._in(pos, self.atk_c, self.atk_r):
+            if self.show_atk and self._in(pos, self.atk_c, self.atk_r):
                 self.btn_ids[pid] = "atk"
                 self._atk = True
                 return True
@@ -103,26 +106,28 @@ class Touch:
         self.vec = (dx / R, dy / R) if on else (0.0, 0.0)
 
     # ---------- vẽ ----------
-    def draw(self, scr, font, key_vec=(0.0, 0.0), atk_label="DANH"):
+    def draw(self, scr, font=None, key_vec=(0.0, 0.0), atk_label=None):
         if not self.on:
             return
-        lay = pygame.Surface((self.W, self.H), pygame.SRCALPHA)
         c = self.joy_c
-        pygame.draw.circle(lay, (255, 255, 255, 45), c, JOY_R)
-        pygame.draw.circle(lay, (255, 255, 255, 110), c, JOY_R, 3)
+        lay = pygame.Surface((JOY_R * 2 + 8, JOY_R * 2 + 8), pygame.SRCALPHA)
+        m = (JOY_R + 4, JOY_R + 4)
+        pygame.draw.circle(lay, (255, 255, 255, 40), m, JOY_R)
+        pygame.draw.circle(lay, (255, 255, 255, 18), m, JOY_R - 22)
+        pygame.draw.circle(lay, (255, 255, 255, 95), m, JOY_R, 2)
+        scr.blit(lay, (c[0] - m[0], c[1] - m[1]))
         # đi bằng phím: núm tự nghiêng theo hướng đi
         kx, ky = self.knob if self.joy_id is not None else (key_vec[0] * JOY_R * 0.7, key_vec[1] * JOY_R * 0.7)
-        pygame.draw.circle(lay, (255, 255, 255, 150), (int(c[0] + kx), int(c[1] + ky)), 30)
-        for (cx, cy), r, label, key in (
-                (self.atk_c, self.atk_r, atk_label, "atk"),
-                (self.jump_c, self.jump_r, "NHAY", "jump")):
-            if key == "jump" and not self.show_jump:
+        ui.circle_grad(scr, (c[0] + kx, c[1] + ky), 28, (255, 255, 255), (195, 204, 214), (255, 255, 255, 255), 2, 225)
+        for show, (cx, cy), r, key, inner, outer, ic in (
+                (self.show_atk, self.atk_c, self.atk_r, "atk", (255, 154, 90), (217, 54, 27), "swords"),
+                (self.show_jump, self.jump_c, self.jump_r, "jump", (127, 214, 255), (42, 127, 208), "kang")):
+            if not show:
                 continue
             held = key in self.btn_ids.values()
-            pygame.draw.circle(lay, (255, 120, 90, 190) if held else (255, 255, 255, 70), (cx, cy), r)
-            pygame.draw.circle(lay, (255, 255, 255, 140), (cx, cy), r, 3)
-        scr.blit(lay, (0, 0))
-        labels = [(self.atk_c, atk_label)] + ([(self.jump_c, "NHAY")] if self.show_jump else [])
-        for c, label in labels:
-            t = font.render(label, True, (255, 255, 255))
-            scr.blit(t, t.get_rect(center=c))
+            rr = r * (.92 if held else 1)
+            ui.shadow_circle(scr, (cx, cy), rr)
+            ui.circle_grad(scr, (cx, cy), rr, inner, outer, (255, 255, 255, 102), 2)
+            im = ui.icon(ic, round(rr * 0.8))
+            if im:
+                scr.blit(im, im.get_rect(center=(cx, cy)))
