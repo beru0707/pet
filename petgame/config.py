@@ -1,6 +1,6 @@
 """Cấu hình game: kích thước thế giới, danh sách map, thú, quái, thông số trận đánh.
 
-Dữ liệu thú và quái nằm ở petgame/data/*.json (chuyển từ js/config/*.data.js).
+Dữ liệu thú và quái nằm ở petgame/data/*.json (chuyển từ bản JS cũ, còn trong lịch sử git).
 Muốn đổi số đợt / máu / sát thương: sửa BATTLE_CFG, LEVEL_CFG ở đây hoặc ENEMY JSON.
 """
 import json
@@ -17,7 +17,8 @@ SAVE_KEY = "petmap_py_v1"
 WALK_POLY = [(90, 170), (CW - 90, 170), (CW - 90, 960), (90, 960)]
 
 MAPS = [
-    {"id": "grass", "name": "Đồng cỏ", "bg": "assets/background/grass.webp"},
+    {"id": "grass", "name": "Đồng cỏ", "bg": "assets/background/grass.webp",
+     "tilemap": "assets/maps/grass.json", "tileset": "assets/maps/spritesheet.png"},
     {"id": "fire", "name": "Lửa", "bg": "assets/background/fire.webp"},
     {"id": "beach", "name": "Bãi biển", "bg": "assets/background/beach.webp"},
     {"id": "jura", "name": "Jura Tempest", "bg": "assets/background/jura.png"},
