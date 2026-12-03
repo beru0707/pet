@@ -14,6 +14,12 @@ pygbag --archive .                   # đóng gói web -> build/web.zip (itch.io
 pygbag .                             # hoặc chạy thử bản web ở http://localhost:8000
 ```
 
+### Đăng web (GitHub Pages)
+
+Repo có sẵn workflow `.github/workflows/pages.yml`: mỗi lần có thay đổi ở `main`, GitHub tự build bằng pygbag và đăng lên Pages.
+Bật một lần: **Settings -> Pages -> Build and deployment -> Source = "GitHub Actions"**. Sau đó game chạy ở `https://<tên-tài-khoản>.github.io/pet/`
+(xem tiến độ ở tab **Actions**). Lần đầu mở trang cần bấm một lần vào màn hình để trình duyệt cho phép chạy.
+
 Tiến trình (cấp, EXP, map, vị trí pet) lưu vào `petsave.json` khi chạy trên máy, vào `localStorage` khi chạy trên web.
 Xóa `petsave.json` (hoặc đổi `SAVE_KEY` trong `petgame/config.py`) để chơi lại từ đầu.
 
