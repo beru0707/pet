@@ -1,4 +1,6 @@
 """Hoạt ảnh + vẽ nhân vật (thú, quái) với phép tính neo/lật giống bản JS."""
+import math
+
 import pygame
 from . import assets
 from .config import PET_DEF, PET_ANIM, ENEMY_TYPES, PET_BASE_SIZE
@@ -51,7 +53,7 @@ class Actor:
         sp = self.spec()
         return bool(fr) and self.t * sp.get("fps", 12) >= len(fr)
 
-    def draw(self, surf, S, ox, oy, loop=True, alpha=255, tint=None):
+    def draw(self, surf, S, ox, oy, loop=True, alpha=255, tint=None, glow=False):
         fr = self.frames()
         if not fr:
             return
@@ -66,6 +68,17 @@ class Actor:
         left = self.x + dx - w * axf
         top = self.y + sp.get("dy", 0) * h - h * self.anchor
         spr = assets.scaled(im, w * S, h * S, flip)
+        if glow:   # pet được chọn: quầng sáng vàng bao quanh hình
+            m = pygame.mask.from_surface(spr, 40).to_surface(setcolor=(255, 214, 60, 255), unsetcolor=(0, 0, 0, 0))
+            sx, sy = ox + left * S, oy + top * S
+            pad = 8
+            g = pygame.Surface((spr.get_width() + pad * 2, spr.get_height() + pad * 2), pygame.SRCALPHA)
+            for r, a in ((7, 38), (5, 55), (3, 85)):
+                m2 = m.copy(); m2.set_alpha(a)
+                for i in range(12):
+                    ang = i * math.pi / 6
+                    g.blit(m2, (pad + math.cos(ang) * r, pad + math.sin(ang) * r))
+            surf.blit(g, (sx - pad, sy - pad))
         if alpha < 255 or tint:
             spr = spr.copy()
             if tint:
