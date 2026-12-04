@@ -16,11 +16,9 @@ from .touch import Touch
 
 WIN = (1280, 640)
 BAR_H = 0
-WORLD_VIEW = (WIN[0], WIN[1] - BAR_H)
-S = min(WORLD_VIEW[0] / CW, WORLD_VIEW[1] / CH)
-OX = (WORLD_VIEW[0] - CW * S) / 2
-OY = BAR_H + (WORLD_VIEW[1] - CH * S) / 2
-VIEW_RECT = pygame.Rect(round(OX), round(OY), round(CW * S), round(CH * S))
+S = 0.67                                   # phóng to: map phủ kín cửa sổ, camera đi theo pet
+VIEW_RECT = pygame.Rect(0, 0, WIN[0], WIN[1])
+VW, VH = WIN[0] / S, WIN[1] / S            # phần thế giới nhìn thấy (đơn vị thế giới)
 X0, X1, Y0, Y1 = 90, CW - 90, 170, 960
 GRAV, JUMP_V = 2600.0, 900.0
 RUN_SPEED = KEY_SPEED_WALK * SELECTED_SPEED_MUL * 2.2     # pet đang được điều khiển
@@ -44,6 +42,7 @@ class Pet(Actor):
         self.fade = 0.0                  # mờ khi thân chồng lên vùng cấm
         self.stroll = 1.0                # hệ số tốc độ chuyến đi lang thang
         self.dwell = None                # (ngắn, dài) giây đứng nghỉ khi tới điểm hẹn
+        self.mark = False                # đang đi tới điểm người chơi bấm (vẽ vòng đánh dấu)
         self.placed = True               # trong chuẩn bị trận: đã thả vào map chưa
         self.cdt = 0.0
         self.wait = random.uniform(0.5, 3)
@@ -208,10 +207,8 @@ class Game:
     # ---------- camera ----------
     def cam_goal(self, center_pets=False):
         mid = self.scene_mid()
-        T = self.tms.get(mid)
-        if not T:
-            return 0.0, 0.0
-        mx, my = max(0, T.w - CW), max(0, T.h - CH)
+        ww, wh = self.world_size(mid)
+        mx, my = max(0, ww - VW), max(0, wh - VH)
         sel = self.selected if (self.selected and self.selected.map == mid) else None
         tx = ty = None
         if sel:
@@ -225,7 +222,7 @@ class Game:
                 tx, ty = sum(p.x for p in ps) / len(ps), sum(p.y for p in ps) / len(ps) - 60
         if tx is None:
             return max(0, min(mx, self.cam[0])), max(0, min(my, self.cam[1]))
-        return max(0, min(mx, tx - CW / 2)), max(0, min(my, ty - CH / 2))
+        return max(0, min(mx, tx - VW / 2)), max(0, min(my, ty - VH / 2))
 
     def cam_snap(self, center_pets=False):
         self.cam = list(self.cam_goal(center_pets))
@@ -238,9 +235,7 @@ class Game:
 
     def offs(self):
         """Toạ độ màn hình của gốc thế giới (đã trừ camera, làm tròn để nền và ô ảnh khít nhau)."""
-        if self.tms.get(self.scene_mid()):
-            return VIEW_RECT.x - round(self.cam[0] * S), VIEW_RECT.y - round(self.cam[1] * S)
-        return VIEW_RECT.x, VIEW_RECT.y
+        return VIEW_RECT.x - round(self.cam[0] * S), VIEW_RECT.y - round(self.cam[1] * S)
 
     def to_world(self, sx, sy):
         ox, oy = self.offs()
@@ -356,6 +351,7 @@ class Game:
                 self.selected = None if hit is self.selected else hit
             elif self.selected and self.selected.hp > 0 and VIEW_RECT.collidepoint(pos):
                 self.order_move(self.selected, wx, wy)
+                self.selected.mark = True
 
     def on_move(self, pos):
         if self.mode == "free" and self.overview:
@@ -379,15 +375,18 @@ class Game:
             self.selected = None if hit is self.selected else hit
         elif self.selected and self.selected.map == self.mid and VIEW_RECT.collidepoint(pos):
             self.order_move(self.selected, wx, wy)
+            self.selected.mark = True
             self.selected.wait = random.uniform(1.5, 5)
 
     def order_move(self, p, x, y):
         p.tx, p.ty = self.clamp_xy(p.map, x, y)
+        p.mark = False
         p.path = p.dest = None
         p.dwell = None
         p.stroll = 1.0
 
     def cancel_move(self, p):
+        p.mark = False
         p.tx = p.ty = None
         p.path = p.dest = None
         p.dwell = None
@@ -925,21 +924,28 @@ class Game:
 
     def draw_pet(self, a, k, ox, oy, small=False):
         scr = self.screen
-        if not small:
-            sh = pygame.Surface((max(2, int(70 * k)), max(2, int(18 * k))), pygame.SRCALPHA)
-            pygame.draw.ellipse(sh, (0, 0, 0, 90), sh.get_rect())
-            scr.blit(sh, (ox + a.x * k - sh.get_width() / 2, oy + a.y * k - sh.get_height() / 2))
         ay = a.y; a.y -= a.z
         dead = a.state == "dead"
         alpha = 255 if a.fade < 0.01 else int(255 * (1 - a.fade))
-        a.draw(scr, k, ox, oy, loop=not dead, alpha=alpha, tint=(90, 50, 50) if a.hurt_t > 0 else None)
+        a.draw(scr, k, ox, oy, loop=not dead, alpha=alpha, tint=(90, 50, 50) if a.hurt_t > 0 else None,
+               glow=a is self.selected and not dead)
         a.y = ay
-        if a is self.selected:
-            pygame.draw.ellipse(scr, (255, 230, 90), (ox + a.x * k - 40 * k, oy + a.y * k - 10 * k, 80 * k, 20 * k), 3 if not small else 2)
         if small:
             return
         if self.mode == "fight" and not dead:
             self.draw_bar(a.x, a.y - a.h - 8, a.hp / a.maxhp, k, ox, oy, "pet")
+
+    def draw_dest(self, x, y, k, ox, oy):
+        """Vòng tròn đánh dấu chỗ pet đang đi tới (nhấp nháy nhẹ)."""
+        t = self.clock_t * 3.0
+        for i, (rw, a) in enumerate(((34, 255), (20, 200))):
+            pulse = 1 + .12 * math.sin(t + i)
+            w, h = rw * 2 * k * pulse, rw * .9 * k * pulse
+            r = pygame.Rect(0, 0, max(6, w), max(4, h)); r.center = (ox + x * k, oy + y * k)
+            sf = pygame.Surface(r.size, pygame.SRCALPHA)
+            pygame.draw.ellipse(sf, (0, 0, 0, a // 2), sf.get_rect(), 6)
+            pygame.draw.ellipse(sf, (255, 236, 120, a), sf.get_rect().inflate(-2, -2), 4)
+            self.screen.blit(sf, r.topleft)
 
     def draw_scene(self, mid, k, ox, oy, clip=None, overview=False):
         """Vẽ 1 map: nền, pet / quái / cây / nhà xếp theo trục y, đạn, chữ bay."""
@@ -959,13 +965,17 @@ class Game:
                 scr.blit(T.under, (ox, oy))
                 items += [(tm.pet_sort_y(T, p), 0, p) for p in pets]
                 cx0, cy0 = self.cam
-                items += [(y, kind, obj) for y, kind, obj in T.view_items(cx0, cy0, CW, CH)]
+                items += [(y, kind, obj) for y, kind, obj in T.view_items(cx0, cy0, VW, VH)]
         else:
             mdef = map_by_id(mid)
             scr.blit(assets.background(mdef, (round(CW * k), round(CH * k))), (ox, oy))
             items += [(p.y, 0, p) for p in pets]
         if fight_here:
             items += [(e.y, 1, e) for e in self.enemies]
+        if not overview:
+            for p in pets:
+                if p.mark and p.tx is not None:
+                    self.draw_dest(p.tx, p.ty, k, ox, oy)
         for y, kind, obj in sorted(items, key=lambda t: t[0]):
             if kind == 0:
                 self.draw_pet(obj, k, ox, oy, small=overview)
